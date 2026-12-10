@@ -10,11 +10,13 @@ import { useChatStream } from '@/hooks/useChatStream'
 import { useSpeech } from '@/hooks/useSpeech'
 import type { ChatContextItem, ChatMessage, Conversation } from '@/types'
 import { uid } from '@/utils/id'
+import { setThemeActive } from '@/utils/theme'
 import Sidebar from '@/components/chat/Sidebar'
 import ChatHeader, { type ChatPresence } from '@/components/chat/ChatHeader'
 import MessageList from '@/components/chat/MessageList'
 import Welcome from '@/components/chat/Welcome'
 import Composer, { type ComposerHandle } from '@/components/chat/Composer'
+import ConversationFind from '@/components/chat/ConversationFind'
 
 const THINKING_STORAGE_KEY = 'wise-forge-react:thinking'
 const WEB_SEARCH_STORAGE_KEY = 'wise-forge-react:web-search'
@@ -24,7 +26,11 @@ interface StartTurnParams {
   baseMessages: ChatMessage[]
   userText?: string
   includeUserMessage: boolean
+  /** 从这条已停止的回答接着写，不再新增一条消息 */
+  resume?: ChatMessage
 }
+
+const CONTINUE_PROMPT = '请从上次中断的地方继续写完，不要重复已经写过的内容。'
 
 export default function ChatPage() {
   const navigate = useNavigate()
@@ -62,6 +68,10 @@ export default function ChatPage() {
   )
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [showJump, setShowJump] = useState(false)
+  const [findOpen, setFindOpen] = useState(false)
+  const [findQuery, setFindQuery] = useState('')
+  const [findIndex, setFindIndex] = useState(0)
+  const [findCount, setFindCount] = useState(0)
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const composerRef = useRef<ComposerHandle>(null)
@@ -83,10 +93,14 @@ export default function ChatPage() {
     element.scrollTo({ top: element.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
   }, [])
 
-  // 切换到另一段对话时回到最底部
+  // 切换到另一段对话时回到最底部，并收起查找
   useEffect(() => {
     stickToBottomRef.current = true
     setShowJump(false)
+    setFindOpen(false)
+    setFindQuery('')
+    setFindIndex(0)
+    setFindCount(0)
     const element = scrollRef.current
     if (element) element.scrollTop = element.scrollHeight
   }, [activeId])
@@ -121,6 +135,11 @@ export default function ChatPage() {
     return () => stop()
   }, [stop])
 
+  useLayoutEffect(() => {
+    setThemeActive(true)
+    return () => setThemeActive(false)
+  }, [])
+
   useEffect(() => {
     if (focusTick === 0) return
     composerRef.current?.focus()
@@ -140,14 +159,15 @@ export default function ChatPage() {
    * - 普通发送：保留全部历史，追加用户消息 + 助手占位
    * - 编辑重发：baseMessages 已截断，重新追加用户消息
    * - 重新生成：baseMessages 截止到上一轮用户消息，只追加助手占位
+   * - 继续生成：沿用已停止的回答，新内容接在原文后面
    */
   const startTurn = useCallback(
-    async ({ conversation, baseMessages, userText, includeUserMessage }: StartTurnParams) => {
+    async ({ conversation, baseMessages, userText, includeUserMessage, resume }: StartTurnParams) => {
       if (busyRef.current) return
       busyRef.current = true
 
       const now = Date.now()
-      const assistantMessage: ChatMessage = {
+      const assistantMessage: ChatMessage = resume ?? {
         id: uid(),
         role: 'assistant',
         content: '',
@@ -156,20 +176,24 @@ export default function ChatPage() {
         createdAt: now
       }
 
-      const appended: ChatMessage[] = []
-      if (includeUserMessage && userText) {
-        appended.push({
-          id: uid(),
-          role: 'user',
-          content: userText,
-          status: 'done',
-          createdAt: now
-        })
+      if (resume) {
+        patchMessage(conversation.id, resume.id, { status: 'streaming', error: undefined })
+      } else {
+        const appended: ChatMessage[] = []
+        if (includeUserMessage && userText) {
+          appended.push({
+            id: uid(),
+            role: 'user',
+            content: userText,
+            status: 'done',
+            createdAt: now
+          })
+        }
+        appended.push(assistantMessage)
+        appendMessages(conversation.id, appended)
+        setInput('')
       }
-      appended.push(assistantMessage)
-      appendMessages(conversation.id, appended)
 
-      setInput('')
       stickToBottomRef.current = true
       setShowJump(false)
       requestAnimationFrame(() => scrollToBottom())
@@ -185,6 +209,10 @@ export default function ChatPage() {
       if (includeUserMessage && userText) {
         context.push({ role: 'user', content: userText })
       }
+      if (resume?.content.trim()) {
+        context.push({ role: 'assistant', content: resume.content })
+        context.push({ role: 'user', content: CONTINUE_PROMPT })
+      }
 
       try {
         await send(
@@ -194,7 +222,11 @@ export default function ChatPage() {
             text: context,
             thinking,
             webSearch,
-            generateTitle: baseMessages.length === 0 && includeUserMessage
+            generateTitle: !resume && baseMessages.length === 0 && includeUserMessage,
+            seedContent: resume?.content ?? '',
+            seedReasoning: resume?.reasoning ?? '',
+            seedSources: resume?.sources,
+            seedCitations: resume?.citations
           },
           {
             onPatch: (conversationId, messageId, patch) => {
@@ -272,6 +304,27 @@ export default function ChatPage() {
   const versions = useMemo(
     () => messageVersions(activeConversation),
     [activeConversation, messageVersions]
+  )
+
+  const handleContinue = useCallback(
+    (messageId: string) => {
+      const conversation = activeConversation
+      if (!conversation || busyRef.current) return
+      const messages = conversation.messages
+      const index = messages.findIndex((item) => item.id === messageId)
+      const target = index >= 0 ? messages[index] : undefined
+      if (!target || index !== messages.length - 1) return
+      if (target.role !== 'assistant' || target.status !== 'stopped' || !target.content.trim()) return
+
+      speech.stop()
+      void startTurn({
+        conversation,
+        baseMessages: messages.slice(0, index),
+        includeUserMessage: false,
+        resume: target
+      })
+    },
+    [activeConversation, speech, startTurn]
   )
 
   const handleRegenerate = useCallback(
@@ -370,6 +423,35 @@ export default function ChatPage() {
     setFocusTick((tick) => tick + 1)
   }
 
+  const findRevision = useMemo(() => {
+    if (!activeMessages) return ''
+    return activeMessages.map((message) => `${message.id}:${message.content.length}`).join('|')
+  }, [activeMessages])
+
+  const handleFindCount = useCallback((next: number) => {
+    setFindCount((current) => (current === next ? current : next))
+  }, [])
+
+  const stepFind = (delta: number) => {
+    setFindIndex((current) => {
+      if (findCount <= 0) return 0
+      return (current + delta + findCount) % findCount
+    })
+  }
+
+  useEffect(() => {
+    if (!hasMessages) return
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'f') return
+      const target = event.target
+      if (target instanceof HTMLElement && target.closest('input, textarea, .ant-modal')) return
+      event.preventDefault()
+      setFindOpen(true)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [hasMessages])
+
   return (
     <div className="chat-page">
       <aside className="chat-sidebar">
@@ -415,7 +497,26 @@ export default function ChatPage() {
           title={title}
           presence={presence}
           onOpenSidebar={() => setSidebarOpen(true)}
+          findOpen={findOpen}
+          onToggleFind={hasMessages ? () => setFindOpen((open) => !open) : undefined}
         />
+
+        {hasMessages && findOpen && (
+          <ConversationFind
+            query={findQuery}
+            index={findIndex}
+            count={findCount}
+            revision={findRevision}
+            scrollerRef={scrollRef}
+            onQuery={(value) => {
+              setFindQuery(value)
+              setFindIndex(0)
+            }}
+            onStep={stepFind}
+            onCount={handleFindCount}
+            onClose={() => setFindOpen(false)}
+          />
+        )}
 
         <div className="chat-scroll" ref={scrollRef} onScroll={handleScroll}>
           <div className="chat-column">
@@ -432,6 +533,8 @@ export default function ChatPage() {
                 onSwitchVersion={handleSwitchVersion}
                 onRegenerate={handleRegenerate}
                 onSpeak={handleSpeak}
+                onContinue={handleContinue}
+                revealAll={findOpen && Boolean(findQuery.trim())}
               />
             ) : (
               <Welcome userName={user?.nickname} onPick={handlePickSuggestion} />

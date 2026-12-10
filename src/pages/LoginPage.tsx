@@ -15,6 +15,7 @@ import { getErrorMessage } from '@/api/http'
 import { paths } from '@/router/paths'
 import { useAuthStore } from '@/store/auth'
 import { encryptField, loadPublicKey } from '@/utils/crypto'
+import { passwordRule, scorePassword } from '@/utils/password'
 import BrandMark from '@/components/BrandMark'
 
 type AuthMode = 'login' | 'register' | 'change' | 'reset'
@@ -53,44 +54,11 @@ const AUTH_COPY: Record<AuthMode, { title: string; subtitle: string }> = {
   reset: { title: '重置密码', subtitle: '临时密码会发送到注册时绑定的邮箱' }
 }
 
-function scorePassword(password: string) {
-  let score = 0
-  if (password.length >= 8) score++
-  if (/[a-z]/.test(password)) score++
-  if (/[A-Z]/.test(password)) score++
-  if (/[0-9]/.test(password)) score++
-  if (/[^a-zA-Z0-9]/.test(password)) score++
-  const levels = [
-    { label: '', color: '#dc2626' },
-    { label: '太弱', color: '#dc2626' },
-    { label: '较弱', color: '#f59e0b' },
-    { label: '一般', color: '#4f6ef7' },
-    { label: '较强', color: '#2563eb' },
-    { label: '很强', color: '#16a34a' }
-  ]
-  return { score, ...levels[Math.min(score, 5)] }
-}
-
 const usernameRule: Rule = {
   validator: (_, value: string) => {
     if (!value) return Promise.reject(new Error('请输入账号'))
     if (/[一-龥]/.test(value)) {
       return Promise.reject(new Error('账号不能使用中文'))
-    }
-    return Promise.resolve()
-  }
-}
-
-const passwordRule: Rule = {
-  validator: (_, value: string) => {
-    if (!value) return Promise.reject(new Error('请输入密码'))
-    if (/[一-龥]/.test(value)) {
-      return Promise.reject(new Error('密码不能使用中文'))
-    }
-    if (scorePassword(value).score < 3) {
-      return Promise.reject(
-        new Error('密码强度不足：至少 8 位，并包含大小写字母、数字或特殊字符中的两种以上')
-      )
     }
     return Promise.resolve()
   }

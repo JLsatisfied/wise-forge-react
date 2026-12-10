@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react'
 import { App, Avatar, Tooltip } from 'antd'
 import {
   BulbOutlined,
+  CaretRightOutlined,
   CheckOutlined,
   GlobalOutlined,
   CopyOutlined,
@@ -33,6 +34,9 @@ interface MessageItemProps {
   onSwitchVersion?: (messageId: string, delta: -1 | 1) => void
   onRegenerate?: (messageId: string) => void
   onSpeak?: (messageId: string, content: string) => void
+  /** 只有最后一条被停止的回答可以接着写 */
+  canContinue?: boolean
+  onContinue?: (messageId: string) => void
 }
 
 function TypingDots() {
@@ -79,7 +83,9 @@ function AssistantMessage({
   busy = false,
   speaking = false,
   onRegenerate,
-  onSpeak
+  onSpeak,
+  canContinue = false,
+  onContinue
 }: MessageItemProps) {
   const { message: toast } = App.useApp()
   const [copied, setCopied] = useState(false)
@@ -172,6 +178,17 @@ function AssistantMessage({
 
         {hasContent && !streaming && (
           <div className="msg-actions">
+            {canContinue && message.status === 'stopped' && (
+              <button
+                type="button"
+                className="msg-action-chip"
+                onClick={() => onContinue?.(message.id)}
+                disabled={busy}
+              >
+                <CaretRightOutlined />
+                <span>继续生成</span>
+              </button>
+            )}
             <button type="button" className="msg-action-chip" onClick={handleCopy}>
               {copied ? <CheckOutlined /> : <CopyOutlined />}
               <span>复制</span>

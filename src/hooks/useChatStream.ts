@@ -55,6 +55,11 @@ interface SendParams {
   webSearch: boolean
   /** 新会话的第一轮请求才让后端生成标题 */
   generateTitle: boolean
+  /** 继续生成时带上已经写出的内容，新分片接在后面 */
+  seedContent?: string
+  seedReasoning?: string
+  seedSources?: SearchSource[]
+  seedCitations?: SearchCitation[]
 }
 
 interface SendHandlers {
@@ -93,12 +98,12 @@ export function useChatStream() {
     abortRef.current = controller
     setActiveTarget({ conversationId: params.conversationId, messageId: params.messageId })
 
-    let content = ''
-    let reasoning = ''
+    let content = params.seedContent ?? ''
+    let reasoning = params.seedReasoning ?? ''
     let searching = false
-    const sources: SearchSource[] = []
-    const citations: SearchCitation[] = []
-    const seenCitations = new Set<string>()
+    const sources: SearchSource[] = (params.seedSources ?? []).slice()
+    const citations: SearchCitation[] = (params.seedCitations ?? []).slice()
+    const seenCitations = new Set(citations.map((citation) => `${citation.end}:${citation.url}`))
     let timer: number | null = null
     let lastFlush = 0
 

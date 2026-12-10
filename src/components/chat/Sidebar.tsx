@@ -8,6 +8,7 @@ import {
   PlusOutlined,
   PushpinFilled,
   PushpinOutlined,
+  SearchOutlined,
   ShareAltOutlined
 } from '@ant-design/icons'
 import ShareDialog from '@/components/chat/ShareDialog'
@@ -51,14 +52,21 @@ export default function Sidebar({
   onLogout
 }: SidebarProps) {
   const { modal } = App.useApp()
+  const [query, setQuery] = useState('')
   const [renaming, setRenaming] = useState<Conversation | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [sharingId, setSharingId] = useState<string | null>(null)
 
+  const visibleConversations = useMemo(() => {
+    const keyword = query.trim().toLowerCase()
+    if (!keyword) return conversations
+    return conversations.filter((conversation) => conversation.title.toLowerCase().includes(keyword))
+  }, [conversations, query])
+
   const groups = useMemo(() => {
-    const pinned = conversations.filter((conversation) => conversation.pinnedAt)
+    const pinned = visibleConversations.filter((conversation) => conversation.pinnedAt)
     const map = new Map<string, Conversation[]>()
-    for (const conversation of conversations) {
+    for (const conversation of visibleConversations) {
       if (conversation.pinnedAt) continue
       const label = groupLabel(conversation.updatedAt)
       const list = map.get(label) ?? []
@@ -67,7 +75,7 @@ export default function Sidebar({
     }
     const dated = Array.from(map.entries()).map(([label, items]) => ({ label, items }))
     return pinned.length ? [{ label: '置顶', items: pinned }, ...dated] : dated
-  }, [conversations])
+  }, [visibleConversations])
 
   const openRename = (conversation: Conversation) => {
     setRenaming(conversation)
@@ -111,6 +119,16 @@ export default function Sidebar({
         新建对话
       </Button>
 
+      <Input
+        className="conv-search"
+        allowClear
+        prefix={<SearchOutlined />}
+        placeholder="搜索对话"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        aria-label="搜索对话"
+      />
+
       <div className="conv-scroll">
         {loading && conversations.length === 0 ? (
           <div className="conv-empty">
@@ -120,6 +138,11 @@ export default function Sidebar({
           <div className="conv-empty">
             <p>还没有对话记录</p>
             <span>开始你的第一段对话吧</span>
+          </div>
+        ) : visibleConversations.length === 0 ? (
+          <div className="conv-empty">
+            <p>没有匹配的对话</p>
+            <span>换个标题关键词试试</span>
           </div>
         ) : (
           groups.map((group) => (

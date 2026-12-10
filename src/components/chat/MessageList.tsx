@@ -14,6 +14,9 @@ interface MessageListProps {
   onSwitchVersion: (messageId: string, delta: -1 | 1) => void
   onRegenerate: (messageId: string) => void
   onSpeak: (messageId: string, content: string) => void
+  onContinue: (messageId: string) => void
+  /** 查找时一次渲染全部消息，才能定位到较早的内容 */
+  revealAll?: boolean
 }
 
 const INITIAL_MESSAGES = 4
@@ -45,7 +48,9 @@ export default function MessageList({
   onEdit,
   onSwitchVersion,
   onRegenerate,
-  onSpeak
+  onSpeak,
+  onContinue,
+  revealAll = false
 }: MessageListProps) {
   const listRef = useRef<HTMLDivElement>(null)
   const pinBottomRef = useRef(true)
@@ -57,8 +62,12 @@ export default function MessageList({
   }
 
   const visibleCount = frame.id === conversationId ? frame.count : tailCount(messages)
+  if (revealAll && frame.id === conversationId && visibleCount < messages.length) {
+    setFrame({ id: conversationId, count: messages.length })
+  }
   const start = Math.max(0, messages.length - visibleCount)
   const visible = messages.slice(start)
+  const lastId = messages[messages.length - 1]?.id
 
   useEffect(() => {
     if (visibleCount >= messages.length) return
@@ -93,6 +102,8 @@ export default function MessageList({
           onSwitchVersion={onSwitchVersion}
           onRegenerate={onRegenerate}
           onSpeak={onSpeak}
+          canContinue={message.id === lastId}
+          onContinue={onContinue}
         />
       ))}
     </div>
