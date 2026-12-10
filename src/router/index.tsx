@@ -1,0 +1,62 @@
+import { lazy, Suspense } from 'react'
+import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom'
+import { Spin } from 'antd'
+import BrandMark from '@/components/BrandMark'
+import RequireAuth from '@/components/RequireAuth'
+import { useAuthStore } from '@/store/auth'
+import { paths } from '@/router/paths'
+
+const LoginPage = lazy(() => import('@/pages/LoginPage'))
+const ChatPage = lazy(() => import('@/pages/ChatPage'))
+const SharePage = lazy(() => import('@/pages/SharePage'))
+
+/**
+ * createBrowserRouter 的路由表。新增页面只改这里。
+ * 子路由写在 children 里，path 相对父级（如 chat 下的 settings → /chat/settings）。
+ * 登录守卫放在父级，子路由自动继承。
+ */
+export const router = createBrowserRouter([
+  {
+    element: (
+      <Suspense fallback={<PageFallback />}>
+        <Outlet />
+      </Suspense>
+    ),
+    children: [
+      {
+        path: paths.login,
+        element: <GuestOnly />,
+        children: [{ index: true, element: <LoginPage /> }]
+      },
+      {
+        path: paths.chat,
+        element: <RequireAuth />,
+        children: [{ index: true, element: <ChatPage /> }]
+      },
+      { path: `${paths.share}/:id`, element: <SharePage /> },
+      { path: paths.root, element: <RootRedirect /> },
+      { path: '*', element: <RootRedirect /> }
+    ]
+  }
+])
+
+function GuestOnly() {
+  const token = useAuthStore((state) => state.token)
+  if (token) return <Navigate to={paths.chat} replace />
+  return <Outlet />
+}
+
+function RootRedirect() {
+  const token = useAuthStore((state) => state.token)
+  return <Navigate to={token ? paths.chat : paths.login} replace />
+}
+
+function PageFallback() {
+  return (
+    <div className="app-splash">
+      <BrandMark size={52} />
+      <Spin size="small" />
+      <span>加载中…</span>
+    </div>
+  )
+}

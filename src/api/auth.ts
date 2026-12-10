@@ -1,0 +1,78 @@
+import { http } from './http'
+import type { AuthUser, SessionPayload } from '@/types'
+
+interface SimpleResult {
+  code: number
+  msg: string
+}
+
+export interface PublicKeyResult {
+  code: number
+  msg: string
+  key: string
+}
+
+export interface CaptchaResult {
+  code: number
+  msg: string
+  imgData: string
+}
+
+export interface UserResult {
+  code: number
+  msg: string
+  users: AuthUser
+}
+
+export interface LoginBody {
+  user: string
+  password: string
+  freeLogin: boolean
+}
+
+export interface RegisterBody {
+  name: string
+  user: string
+  email: string
+  password: string
+  img_url: string
+  captcha: string
+}
+
+export interface ChangePasswordBody {
+  user: string
+  password: string
+  newPassword: string
+}
+
+export interface ResetPasswordBody {
+  user: string
+  email: string
+}
+
+export const authApi = {
+  publicKey() {
+    return http.get<PublicKeyResult>('/publicKey')
+  },
+  captcha() {
+    return http.get<CaptchaResult>(`/captcha?t=${Date.now()}`)
+  },
+  login(body: LoginBody) {
+    return http.post<SessionPayload>('/login', body)
+  },
+  register(body: RegisterBody) {
+    return http.post<SimpleResult>('/register', body)
+  },
+  changePassword(body: ChangePasswordBody) {
+    return http.post<SimpleResult>('/changePassword', body)
+  },
+  resetPassword(body: ResetPasswordBody) {
+    return http.post<SimpleResult>('/resetPassword', body)
+  },
+  getUser() {
+    return http.get<UserResult>('/getUser')
+  },
+  logout(refreshToken?: string | null) {
+    return http.post<SimpleResult>('/logout', refreshToken ? { refreshToken } : {})
+  }
+}

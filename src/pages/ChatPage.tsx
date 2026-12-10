@@ -1,0 +1,469 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { paths } from '@/router/paths'
+import { Drawer } from 'antd'
+import { DownOutlined } from '@ant-design/icons'
+import { authApi } from '@/api/auth'
+import { useAuthStore } from '@/store/auth'
+import { useConversations } from '@/hooks/useConversations'
+import { useChatStream } from '@/hooks/useChatStream'
+import { useSpeech } from '@/hooks/useSpeech'
+import type { ChatContextItem, ChatMessage, Conversation } from '@/types'
+import { uid } from '@/utils/id'
+import Sidebar from '@/components/chat/Sidebar'
+import ChatHeader, { type ChatPresence } from '@/components/chat/ChatHeader'
+import MessageList from '@/components/chat/MessageList'
+import Welcome from '@/components/chat/Welcome'
+import Composer, { type ComposerHandle } from '@/components/chat/Composer'
+
+const THINKING_STORAGE_KEY = 'wise-forge-react:thinking'
+const WEB_SEARCH_STORAGE_KEY = 'wise-forge-react:web-search'
+
+interface StartTurnParams {
+  conversation: Conversation
+  baseMessages: ChatMessage[]
+  userText?: string
+  includeUserMessage: boolean
+}
+
+export default function ChatPage() {
+  const navigate = useNavigate()
+  const user = useAuthStore((state) => state.user)
+  const userId = user?.id ?? 0
+
+  const {
+    conversations,
+    loading: conversationsLoading,
+    activeId,
+    activeConversation,
+    createConversation,
+    selectConversation,
+    deleteConversation,
+    togglePinConversation,
+    renameConversation,
+    truncateFrom,
+    forkUser,
+    switchVersion,
+    messageVersions,
+    appendMessages,
+    patchMessage,
+    setConversationTitle
+  } = useConversations(userId)
+
+  const { isStreaming, send, stop } = useChatStream()
+  const speech = useSpeech()
+
+  const [input, setInput] = useState('')
+  const [thinking, setThinking] = useState(
+    () => localStorage.getItem(THINKING_STORAGE_KEY) === '1'
+  )
+  const [webSearch, setWebSearch] = useState(
+    () => localStorage.getItem(WEB_SEARCH_STORAGE_KEY) === '1'
+  )
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [showJump, setShowJump] = useState(false)
+
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const composerRef = useRef<ComposerHandle>(null)
+  const stickToBottomRef = useRef(true)
+  const busyRef = useRef(false)
+  /** 切换编辑版本时按住滚动位置，避免跟着新内容跳走 */
+  const holdScrollRef = useRef(false)
+  const scrollAnchorRef = useRef<{ index: number; top: number } | null>(null)
+  const [focusTick, setFocusTick] = useState(0)
+
+  const activeMessages = activeConversation?.messages
+  const busy = isStreaming
+
+  const scrollToBottom = useCallback((smooth = false) => {
+    const element = scrollRef.current
+    if (!element) return
+    stickToBottomRef.current = true
+    setShowJump(false)
+    element.scrollTo({ top: element.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
+  }, [])
+
+  // 切换到另一段对话时回到最底部
+  useEffect(() => {
+    stickToBottomRef.current = true
+    setShowJump(false)
+    const element = scrollRef.current
+    if (element) element.scrollTop = element.scrollHeight
+  }, [activeId])
+
+  // 流式输出时，只要用户仍在底部，就持续跟随最新内容。切换版本的那一次跳过。
+  useEffect(() => {
+    if (holdScrollRef.current) {
+      holdScrollRef.current = false
+      return
+    }
+    const element = scrollRef.current
+    if (!element || !stickToBottomRef.current) return
+    element.scrollTop = element.scrollHeight
+  }, [activeMessages])
+
+  // 版本切换后，把同一条消息拉回点击前的屏幕位置
+  useLayoutEffect(() => {
+    const anchor = scrollAnchorRef.current
+    const element = scrollRef.current
+    if (!anchor || !element) return
+    scrollAnchorRef.current = null
+    const next = element.querySelectorAll<HTMLElement>('[data-message-id]')[anchor.index]
+    if (next) {
+      element.scrollTop += next.getBoundingClientRect().top - anchor.top
+    }
+    const nearBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 96
+    stickToBottomRef.current = nearBottom
+    setShowJump(!nearBottom)
+  }, [activeMessages])
+
+  useEffect(() => {
+    return () => stop()
+  }, [stop])
+
+  useEffect(() => {
+    if (focusTick === 0) return
+    composerRef.current?.focus()
+  }, [focusTick])
+
+  const handleScroll = () => {
+    const element = scrollRef.current
+    if (!element) return
+    const nearBottom =
+      element.scrollHeight - element.scrollTop - element.clientHeight < 96
+    stickToBottomRef.current = nearBottom
+    setShowJump(!nearBottom)
+  }
+
+  /**
+   * 一轮对话的统一入口：
+   * - 普通发送：保留全部历史，追加用户消息 + 助手占位
+   * - 编辑重发：baseMessages 已截断，重新追加用户消息
+   * - 重新生成：baseMessages 截止到上一轮用户消息，只追加助手占位
+   */
+  const startTurn = useCallback(
+    async ({ conversation, baseMessages, userText, includeUserMessage }: StartTurnParams) => {
+      if (busyRef.current) return
+      busyRef.current = true
+
+      const now = Date.now()
+      const assistantMessage: ChatMessage = {
+        id: uid(),
+        role: 'assistant',
+        content: '',
+        reasoning: '',
+        status: 'streaming',
+        createdAt: now
+      }
+
+      const appended: ChatMessage[] = []
+      if (includeUserMessage && userText) {
+        appended.push({
+          id: uid(),
+          role: 'user',
+          content: userText,
+          status: 'done',
+          createdAt: now
+        })
+      }
+      appended.push(assistantMessage)
+      appendMessages(conversation.id, appended)
+
+      setInput('')
+      stickToBottomRef.current = true
+      setShowJump(false)
+      requestAnimationFrame(() => scrollToBottom())
+
+      // 只把完整的历史回答带进上下文，停止 / 失败的半截回答不作为参考
+      const context: ChatContextItem[] = baseMessages
+        .filter(
+          (item) =>
+            item.content.trim() &&
+            (item.role === 'user' || (item.role === 'assistant' && item.status === 'done'))
+        )
+        .map((item) => ({ role: item.role, content: item.content }))
+      if (includeUserMessage && userText) {
+        context.push({ role: 'user', content: userText })
+      }
+
+      try {
+        await send(
+          {
+            conversationId: conversation.id,
+            messageId: assistantMessage.id,
+            text: context,
+            thinking,
+            webSearch,
+            generateTitle: baseMessages.length === 0 && includeUserMessage
+          },
+          {
+            onPatch: (conversationId, messageId, patch) => {
+              patchMessage(conversationId, messageId, patch)
+            },
+            onTitle: setConversationTitle,
+            onFinish: (conversationId, messageId, status, error) => {
+              patchMessage(
+                conversationId,
+                messageId,
+                error ? { status, error, searching: false } : { status, searching: false }
+              )
+            }
+          }
+        )
+      } finally {
+        busyRef.current = false
+      }
+    },
+    [appendMessages, patchMessage, scrollToBottom, send, setConversationTitle, thinking, webSearch]
+  )
+
+  const handleSend = useCallback(
+    (rawText?: string) => {
+      const text = (rawText ?? input).trim()
+      if (!text || busyRef.current) return
+
+      let conversation = activeConversation
+      if (!conversation) conversation = createConversation()
+
+      void startTurn({
+        conversation,
+        baseMessages: conversation.messages,
+        userText: text,
+        includeUserMessage: true
+      })
+    },
+    [activeConversation, createConversation, input, startTurn]
+  )
+
+  const handleEditMessage = useCallback(
+    (messageId: string, text: string) => {
+      const conversation = activeConversation
+      if (!conversation || busyRef.current) return
+      const baseMessages = forkUser(conversation.id, messageId, text)
+      if (!baseMessages) return
+
+      speech.stop()
+      void startTurn({
+        conversation,
+        baseMessages,
+        includeUserMessage: false
+      })
+    },
+    [activeConversation, forkUser, speech, startTurn]
+  )
+
+  const handleSwitchVersion = useCallback(
+    (messageId: string, delta: -1 | 1) => {
+      const conversation = activeConversation
+      if (!conversation || busyRef.current) return
+      const scroller = scrollRef.current
+      const current = scroller?.querySelector<HTMLElement>(`[data-message-id="${messageId}"]`)
+      const index = conversation.messages.findIndex((item) => item.id === messageId)
+      if (scroller && current && index >= 0) {
+        scrollAnchorRef.current = { index, top: current.getBoundingClientRect().top }
+        holdScrollRef.current = true
+      }
+      speech.stop()
+      switchVersion(conversation.id, messageId, delta)
+    },
+    [activeConversation, speech, switchVersion]
+  )
+
+  const versions = useMemo(
+    () => messageVersions(activeConversation),
+    [activeConversation, messageVersions]
+  )
+
+  const handleRegenerate = useCallback(
+    (messageId: string) => {
+      const conversation = activeConversation
+      if (!conversation || busyRef.current) return
+      const index = conversation.messages.findIndex(
+        (item) => item.id === messageId && item.role === 'assistant'
+      )
+      if (index < 0) return
+
+      const baseMessages = conversation.messages.slice(0, index)
+      if (!baseMessages.some((item) => item.role === 'user')) return
+
+      speech.stop()
+      truncateFrom(conversation.id, messageId)
+      void startTurn({
+        conversation,
+        baseMessages,
+        includeUserMessage: false
+      })
+    },
+    [activeConversation, speech, startTurn, truncateFrom]
+  )
+
+  const handleSpeak = useCallback(
+    (messageId: string, content: string) => {
+      speech.speak(messageId, content)
+    },
+    [speech]
+  )
+
+  const handleNewChat = () => {
+    if (isStreaming) stop()
+    speech.stop()
+    createConversation()
+    setInput('')
+    setSidebarOpen(false)
+    scrollToBottom()
+  }
+
+  const handleSelect = (id: string) => {
+    if (isStreaming) stop()
+    speech.stop()
+    selectConversation(id)
+    setSidebarOpen(false)
+  }
+
+  const handleDelete = (id: string) => {
+    if (isStreaming && activeConversation?.id === id) stop()
+    speech.stop()
+    deleteConversation(id)
+    if (id === activeId) setInput('')
+  }
+
+  const handleThinkingChange = (checked: boolean) => {
+    if (busy) return
+    setThinking(checked)
+    localStorage.setItem(THINKING_STORAGE_KEY, checked ? '1' : '0')
+  }
+
+  const handleWebSearchChange = (checked: boolean) => {
+    if (busy) return
+    setWebSearch(checked)
+    localStorage.setItem(WEB_SEARCH_STORAGE_KEY, checked ? '1' : '0')
+  }
+
+  const handleLogout = async () => {
+    if (isStreaming) stop()
+    speech.stop()
+    const refreshToken = useAuthStore.getState().refreshToken
+    try {
+      await authApi.logout(refreshToken)
+    } catch {
+      // 后端不可用时也允许本地退出
+    }
+    useAuthStore.getState().clearSession()
+    navigate(paths.login, { replace: true })
+  }
+
+  const title = activeConversation?.title || '新对话'
+  const hasMessages = Boolean(activeMessages && activeMessages.length > 0)
+
+  const presence: ChatPresence = useMemo(() => {
+    if (!isStreaming) return 'idle'
+    const latest = activeMessages?.[activeMessages.length - 1]
+    const started =
+      latest?.role === 'assistant' &&
+      (Boolean(latest.content.trim()) || Boolean(latest.reasoning?.trim()))
+    return started ? 'generating' : 'connecting'
+  }, [activeMessages, isStreaming])
+
+  const handlePickSuggestion = (prompt: string) => {
+    if (busyRef.current) return
+    setInput(prompt)
+    setFocusTick((tick) => tick + 1)
+  }
+
+  return (
+    <div className="chat-page">
+      <aside className="chat-sidebar">
+        <Sidebar
+          conversations={conversations}
+          loading={conversationsLoading}
+          activeId={activeId}
+          user={user}
+          onNew={handleNewChat}
+          onSelect={handleSelect}
+          onDelete={handleDelete}
+          onRename={renameConversation}
+          onTogglePin={togglePinConversation}
+          onLogout={handleLogout}
+        />
+      </aside>
+
+      <Drawer
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        placement="left"
+        width={288}
+        closable={false}
+        rootClassName="mobile-sidebar-drawer"
+        styles={{ body: { padding: 0 } }}
+      >
+        <Sidebar
+          conversations={conversations}
+          loading={conversationsLoading}
+          activeId={activeId}
+          user={user}
+          onNew={handleNewChat}
+          onSelect={handleSelect}
+          onDelete={handleDelete}
+          onRename={renameConversation}
+          onTogglePin={togglePinConversation}
+          onLogout={handleLogout}
+        />
+      </Drawer>
+
+      <main className="chat-main">
+        <ChatHeader
+          title={title}
+          presence={presence}
+          onOpenSidebar={() => setSidebarOpen(true)}
+        />
+
+        <div className="chat-scroll" ref={scrollRef} onScroll={handleScroll}>
+          <div className="chat-column">
+            {hasMessages ? (
+              <MessageList
+                messages={activeMessages!}
+                userAvatar={user?.img_url}
+                userName={user?.nickname}
+                busy={busy}
+                speakingId={speech.speakingId}
+                versions={versions}
+                onEdit={handleEditMessage}
+                onSwitchVersion={handleSwitchVersion}
+                onRegenerate={handleRegenerate}
+                onSpeak={handleSpeak}
+              />
+            ) : (
+              <Welcome userName={user?.nickname} onPick={handlePickSuggestion} />
+            )}
+          </div>
+        </div>
+
+        {showJump && (
+          <button
+            type="button"
+            className="jump-bottom"
+            onClick={() => scrollToBottom(true)}
+            aria-label="回到底部"
+          >
+            <DownOutlined />
+          </button>
+        )}
+
+        <div className="composer-area">
+          <Composer
+            ref={composerRef}
+            value={input}
+            onChange={setInput}
+            onSend={() => handleSend()}
+            onStop={stop}
+            streaming={isStreaming}
+            thinking={thinking}
+            onThinkingChange={handleThinkingChange}
+            webSearch={webSearch}
+            onWebSearchChange={handleWebSearchChange}
+          />
+        </div>
+      </main>
+    </div>
+  )
+}
