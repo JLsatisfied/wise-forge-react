@@ -34,7 +34,6 @@ export const router = createBrowserRouter([
         children: [{ index: true, element: <ChatPage /> }]
       },
       { path: `${paths.share}/:id`, element: <SharePage /> },
-      { path: paths.root, element: <RootRedirect /> },
       { path: '*', element: <RootRedirect /> }
     ]
   }
