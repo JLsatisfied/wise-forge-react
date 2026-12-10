@@ -21,9 +21,9 @@ interface SidebarProps {
   user: AuthUser | null
   onNew: () => void
   onSelect: (id: string) => void
-  onDelete: (id: string) => void
-  onRename: (id: string, title: string) => void
-  onTogglePin: (id: string) => void
+  onDelete: (id: string) => void | Promise<unknown>
+  onRename: (id: string, title: string) => void | Promise<boolean>
+  onTogglePin: (id: string) => void | Promise<unknown>
   onLogout: () => void
 }
 
@@ -85,10 +85,10 @@ export default function Sidebar({
     })
   }
 
-  const submitRename = () => {
+  const submitRename = async () => {
     if (!renaming) return
-    onRename(renaming.id, renameValue)
-    setRenaming(null)
+    const saved = await onRename(renaming.id, renameValue)
+    if (saved) setRenaming(null)
   }
 
   return (

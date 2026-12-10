@@ -46,7 +46,7 @@ function TypingDots() {
 }
 
 function ThinkingPanel({ reasoning, streaming }: { reasoning: string; streaming: boolean }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(streaming)
   const bodyRef = useRef<HTMLDivElement>(null)
 
   // 推理内容持续增长时，自动跟随到最新一行

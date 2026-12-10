@@ -1,4 +1,4 @@
-import { API_BASE, http } from './http'
+import { API_BASE, getErrorMessage, http } from './http'
 import { useAuthStore } from '@/store/auth'
 import type { Conversation, ConversationBranches } from '@/types'
 
@@ -31,7 +31,7 @@ function bodyOf(conversation: Conversation): {
   }
 }
 
-/** 关页时用 keepalive 把最后一次改动送到接口。IndexedDB 在同一时刻已经先写过 */
+/** 关页时把最后一次改动发给接口。页面正在关闭，来不及等结果再写 IndexedDB */
 function sendKeepalive(path: string, body: unknown): void {
   const token = useAuthStore.getState().token
   if (!token) return
@@ -66,12 +66,33 @@ export const conversationApi = {
     }
   },
 
+  /**
+   * 只有接口确认写入才算成功。
+   * code 1 是内容本身无法保存，不再重试；网络失败可以再试。
+   */
+  async commit(conversation: Conversation): Promise<{ ok: boolean; retry: boolean; msg?: string }> {
+    try {
+      const { data } = await http.post<WriteResult>('/conversations/save', bodyOf(conversation), {
+        timeout: 30000
+      })
+      if (data.code === 0) return { ok: true, retry: false }
+      return { ok: false, retry: data.code !== 1, msg: data.msg }
+    } catch (error) {
+      return { ok: false, retry: true, msg: getErrorMessage(error, '保存失败，请稍后再试') }
+    }
+  },
+
   async remove(id: string): Promise<boolean> {
+    const result = await conversationApi.removeResult(id)
+    return result.ok
+  },
+
+  async removeResult(id: string): Promise<{ ok: boolean; msg?: string }> {
     try {
       const { data } = await http.post<WriteResult>('/conversations/delete', { id })
-      return data.code === 0
-    } catch {
-      return false
+      return { ok: data.code === 0, msg: data.msg }
+    } catch (error) {
+      return { ok: false, msg: getErrorMessage(error, '删除失败，请稍后再试') }
     }
   },
 

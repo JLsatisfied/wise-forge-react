@@ -320,11 +320,11 @@ export default function ChatPage() {
     setSidebarOpen(false)
   }
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (isStreaming && activeConversation?.id === id) stop()
     speech.stop()
-    deleteConversation(id)
-    if (id === activeId) setInput('')
+    const removed = await deleteConversation(id)
+    if (removed && id === activeId) setInput('')
   }
 
   const handleThinkingChange = (checked: boolean) => {
@@ -421,6 +421,7 @@ export default function ChatPage() {
           <div className="chat-column">
             {hasMessages ? (
               <MessageList
+                conversationId={activeId}
                 messages={activeMessages!}
                 userAvatar={user?.img_url}
                 userName={user?.nickname}
