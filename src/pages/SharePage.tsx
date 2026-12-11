@@ -1,3 +1,5 @@
+import '@/styles/message.css'
+import '@/styles/share.css'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Spin } from 'antd'

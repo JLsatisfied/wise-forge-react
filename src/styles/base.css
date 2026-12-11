@@ -1,0 +1,103 @@
+:root {
+  --wf-primary: #4f6ef7;
+  --wf-primary-soft: #eef1ff;
+  --wf-text: #1f2333;
+  --wf-text-2: #5b6072;
+  --wf-text-3: #6e7588;
+  --wf-border: #e8eaf2;
+  --wf-bg: #f7f8fc;
+  --wf-sidebar: #fbfbfe;
+  --wf-surface: #ffffff;
+  --wf-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --wf-primary: #8ea2ff;
+  --wf-primary-soft: rgba(142, 162, 255, 0.16);
+  --wf-text: #e7e9f2;
+  --wf-text-2: #c2c7d6;
+  --wf-text-3: #9198ad;
+  --wf-border: #2c3348;
+  --wf-bg: #10131b;
+  --wf-sidebar: #161a26;
+  --wf-surface: #1c2130;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root,
+/* Ant Design 的 <App> 会包一层 .ant-app，必须撑满才能让页面内部滚动生效 */
+.ant-app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--wf-font);
+  background: var(--wf-bg);
+  color: var(--wf-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button {
+  font-family: inherit;
+}
+
+a {
+  color: var(--wf-primary);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(31, 35, 51, 0.14);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(31, 35, 51, 0.24);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ========== 品牌标识 ========== */
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 30%;
+  background: linear-gradient(135deg, #6d86ff 0%, #4f6ef7 45%, #7a5cff 100%);
+  color: #fff;
+  user-select: none;
+  box-shadow: 0 6px 18px rgba(79, 110, 247, 0.32);
+}
+
+.brand-mark svg {
+  display: block;
+}
+
+/* ========== 启动页 ========== */
+.app-splash {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: var(--wf-bg);
+  color: var(--wf-text-3);
+  font-size: 13px;
+}

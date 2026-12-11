@@ -1,3 +1,6 @@
+import '@/styles/chat.css'
+import '@/styles/message.css'
+import '@/styles/composer.css'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { paths } from '@/router/paths'
