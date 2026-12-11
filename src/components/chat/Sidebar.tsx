@@ -12,6 +12,7 @@ import {
   ShareAltOutlined
 } from '@ant-design/icons'
 import ShareDialog from '@/components/chat/ShareDialog'
+import { ConversationListSkeleton } from '@/components/chat/ChatSkeleton'
 import type { AuthUser, Conversation } from '@/types'
 import BrandMark from '@/components/BrandMark'
 
@@ -131,9 +132,7 @@ export default function Sidebar({
 
       <div className="conv-scroll">
         {loading && conversations.length === 0 ? (
-          <div className="conv-empty">
-            <p>正在读取对话</p>
-          </div>
+          <ConversationListSkeleton />
         ) : conversations.length === 0 ? (
           <div className="conv-empty">
             <p>还没有对话记录</p>

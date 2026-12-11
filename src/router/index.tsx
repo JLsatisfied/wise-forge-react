@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom'
 import { Spin } from 'antd'
 import BrandMark from '@/components/BrandMark'
+import ChatSkeleton from '@/components/chat/ChatSkeleton'
 import RequireAuth from '@/components/RequireAuth'
 import { useAuthStore } from '@/store/auth'
 import { paths } from '@/router/paths'
@@ -31,7 +32,16 @@ export const router = createBrowserRouter([
       {
         path: paths.chat,
         element: <RequireAuth />,
-        children: [{ index: true, element: <ChatPage /> }]
+        children: [
+          {
+            element: (
+              <Suspense fallback={<ChatSkeleton />}>
+                <Outlet />
+              </Suspense>
+            ),
+            children: [{ index: true, element: <ChatPage /> }]
+          }
+        ]
       },
       { path: `${paths.share}/:id`, element: <SharePage /> },
       { path: '*', element: <RootRedirect /> }

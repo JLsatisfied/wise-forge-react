@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
 import { paths } from '@/router/paths'
-import { Spin } from 'antd'
 import { authApi } from '@/api/auth'
 import { useAuthStore } from '@/store/auth'
-import BrandMark from '@/components/BrandMark'
+import ChatSkeleton from '@/components/chat/ChatSkeleton'
 
 interface RequireAuthProps {
   children?: ReactNode
@@ -50,15 +49,7 @@ export default function RequireAuth({ children }: RequireAuthProps) {
 
   if (!token) return <Navigate to={paths.login} replace />
 
-  if (loading && !user) {
-    return (
-      <div className="app-splash">
-        <BrandMark size={56} />
-        <Spin size="small" />
-        <span>正在进入工作台…</span>
-      </div>
-    )
-  }
+  if (loading && !user) return <ChatSkeleton />
 
   return children ?? <Outlet />
 }
