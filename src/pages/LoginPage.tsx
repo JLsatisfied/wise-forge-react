@@ -46,13 +46,14 @@ interface ChangePasswordValues {
 interface ResetPasswordValues {
   user: string
   email: string
+  captcha: string
 }
 
 const AUTH_COPY: Record<AuthMode, { title: string; subtitle: string }> = {
   login: { title: '欢迎回来', subtitle: '登录后即可开始与 AI 对话' },
   register: { title: '创建账号', subtitle: '注册一个账号，开启智能对话之旅' },
   change: { title: '修改密码', subtitle: '验证当前密码后设置一个新密码' },
-  reset: { title: '重置密码', subtitle: '临时密码会发送到注册时绑定的邮箱' }
+  reset: { title: '重置密码', subtitle: '重置链接会发送到注册时绑定的邮箱' }
 }
 
 const usernameRule: Rule = {
@@ -60,6 +61,9 @@ const usernameRule: Rule = {
     if (!value) return Promise.reject(new Error('请输入账号'))
     if (/[一-龥]/.test(value)) {
       return Promise.reject(new Error('账号不能使用中文'))
+    }
+    if (value.trim().length > 64) {
+      return Promise.reject(new Error('账号不能超过 64 个字符'))
     }
     return Promise.resolve()
   }
@@ -144,7 +148,7 @@ export default function LoginPage() {
   }, [])
 
   useEffect(() => {
-    if (mode === 'register') void loadCaptcha()
+    if (mode === 'register' || mode === 'reset') void loadCaptcha()
   }, [mode, loadCaptcha])
 
   const handleLogin = async (values: LoginFormValues) => {
@@ -221,14 +225,16 @@ export default function LoginPage() {
     try {
       const { data } = await authApi.resetPassword({
         user: values.user.trim(),
-        email: values.email.trim()
+        email: values.email.trim(),
+        captcha: values.captcha.trim()
       })
       if (data.code !== 0) {
         toast.error(data.msg || '重置失败，请稍后重试')
+        void loadCaptcha()
+        resetForm.setFieldValue('captcha', '')
         return
       }
-      toast.success(data.msg || '临时密码已发送到邮箱，请查收后尽快修改')
-      loginForm.setFieldsValue({ user: values.user.trim(), password: '' })
+      toast.success(data.msg || '重置链接已发送，请查收邮箱')
       resetForm.resetFields()
       setMode('login')
     } catch (error) {
@@ -345,7 +351,7 @@ export default function LoginPage() {
               onFinish={handleChangePassword}
             >
               <Form.Item name="user" rules={[usernameRule]}>
-                <Input prefix={<UserOutlined />} placeholder="账号" autoComplete="username" />
+                <Input prefix={<UserOutlined />} placeholder="账号" autoComplete="username" maxLength={64} />
               </Form.Item>
 
               <Form.Item
@@ -415,7 +421,7 @@ export default function LoginPage() {
               onFinish={handleResetPassword}
             >
               <Form.Item name="user" rules={[usernameRule]}>
-                <Input prefix={<UserOutlined />} placeholder="账号" autoComplete="username" />
+                <Input prefix={<UserOutlined />} placeholder="账号" autoComplete="username" maxLength={64} />
               </Form.Item>
 
               <Form.Item
@@ -426,6 +432,25 @@ export default function LoginPage() {
                 ]}
               >
                 <Input prefix={<MailOutlined />} placeholder="注册邮箱" autoComplete="email" />
+              </Form.Item>
+
+              <Form.Item>
+                <div className="captcha-row">
+                  <Form.Item
+                    name="captcha"
+                    noStyle
+                    rules={[{ required: true, message: '请输入验证码' }]}
+                  >
+                    <Input prefix={<SafetyOutlined />} placeholder="验证码" maxLength={6} />
+                  </Form.Item>
+                  <button type="button" className="captcha-addon" onClick={() => void loadCaptcha()}>
+                    {captchaSrc ? (
+                      <img className="captcha-img" src={captchaSrc} alt="验证码，点击刷新" />
+                    ) : (
+                      captchaLoading ? '加载中…' : '获取验证码'
+                    )}
+                  </button>
+                </div>
               </Form.Item>
 
               <Form.Item className="auth-submit">
@@ -546,7 +571,7 @@ export default function LoginPage() {
                     </Form.Item>
 
                     <Form.Item name="user" rules={[usernameRule]}>
-                      <Input prefix={<UserOutlined />} placeholder="账号" autoComplete="username" />
+                      <Input prefix={<UserOutlined />} placeholder="账号" autoComplete="username" maxLength={64} />
                     </Form.Item>
 
                     <Form.Item name="email" rules={[{ required: true, type: 'email', message: '请输入有效的邮箱' }]}>

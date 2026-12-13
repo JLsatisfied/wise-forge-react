@@ -48,6 +48,12 @@ export interface ChangePasswordBody {
 export interface ResetPasswordBody {
   user: string
   email: string
+  captcha: string
+}
+
+export interface ConfirmResetBody {
+  token: string
+  password: string
 }
 
 export const authApi = {
@@ -68,6 +74,9 @@ export const authApi = {
   },
   resetPassword(body: ResetPasswordBody) {
     return http.post<SimpleResult>('/resetPassword', body)
+  },
+  confirmReset(body: ConfirmResetBody) {
+    return http.post<SimpleResult>('/confirmReset', body)
   },
   getUser() {
     return http.get<UserResult>('/getUser')

@@ -14,6 +14,7 @@ const AUTH_PATHS = [
   '/captcha',
   '/publicKey',
   '/resetPassword',
+  '/confirmReset',
   '/changePassword',
   '/logout'
 ]

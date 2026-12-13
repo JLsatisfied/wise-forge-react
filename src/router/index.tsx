@@ -8,6 +8,7 @@ import { useAuthStore } from '@/store/auth'
 import { paths } from '@/router/paths'
 
 const LoginPage = lazy(() => import('@/pages/LoginPage'))
+const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage'))
 const ChatPage = lazy(() => import('@/pages/ChatPage'))
 const SharePage = lazy(() => import('@/pages/SharePage'))
 
@@ -43,6 +44,7 @@ export const router = createBrowserRouter([
           }
         ]
       },
+      { path: paths.resetPassword, element: <ResetPasswordPage /> },
       { path: `${paths.share}/:id`, element: <SharePage /> },
       { path: '*', element: <RootRedirect /> }
     ]

@@ -2,5 +2,6 @@
 export const paths = {
   login: '/',
   chat: '/chat',
-  share: '/share'
+  share: '/share',
+  resetPassword: '/reset-password'
 } as const
