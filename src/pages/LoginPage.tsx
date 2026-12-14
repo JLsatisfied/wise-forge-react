@@ -17,6 +17,9 @@ import { paths } from '@/router/paths'
 import { useAuthStore } from '@/store/auth'
 import { encryptField, loadPublicKey } from '@/utils/crypto'
 import { passwordRule, scorePassword } from '@/utils/password'
+import LanguageSwitch from '@/components/LanguageSwitch'
+import { strings } from '@/i18n/copy'
+import { useI18n } from '@/i18n/useI18n'
 import BrandMark from '@/components/BrandMark'
 
 type AuthMode = 'login' | 'register' | 'change' | 'reset'
@@ -49,21 +52,15 @@ interface ResetPasswordValues {
   captcha: string
 }
 
-const AUTH_COPY: Record<AuthMode, { title: string; subtitle: string }> = {
-  login: { title: '欢迎回来', subtitle: '登录后即可开始与 AI 对话' },
-  register: { title: '创建账号', subtitle: '注册一个账号，开启智能对话之旅' },
-  change: { title: '修改密码', subtitle: '验证当前密码后设置一个新密码' },
-  reset: { title: '重置密码', subtitle: '重置链接会发送到注册时绑定的邮箱' }
-}
-
 const usernameRule: Rule = {
   validator: (_, value: string) => {
-    if (!value) return Promise.reject(new Error('请输入账号'))
+    const copy = strings()
+    if (!value) return Promise.reject(new Error(copy.enterAccount))
     if (/[一-龥]/.test(value)) {
-      return Promise.reject(new Error('账号不能使用中文'))
+      return Promise.reject(new Error(copy.accountNoChinese))
     }
     if (value.trim().length > 64) {
-      return Promise.reject(new Error('账号不能超过 64 个字符'))
+      return Promise.reject(new Error(copy.accountTooLong))
     }
     return Promise.resolve()
   }
@@ -85,14 +82,16 @@ function IcpRecord() {
 function confirmRule(field: 'password' | 'newPassword'): Rule {
   return ({ getFieldValue }) => ({
     validator(_, value) {
-      if (!value) return Promise.reject(new Error('请再次输入密码'))
+      const copy = strings()
+      if (!value) return Promise.reject(new Error(copy.enterPasswordAgain))
       if (getFieldValue(field) === value) return Promise.resolve()
-      return Promise.reject(new Error('两次输入的密码不一致'))
+      return Promise.reject(new Error(copy.passwordMismatch))
     }
   })
 }
 
 export default function LoginPage() {
+  const { locale, t } = useI18n()
   const { message: toast } = App.useApp()
   const navigate = useNavigate()
 
@@ -113,8 +112,15 @@ export default function LoginPage() {
 
   const passwordValue = Form.useWatch('password', registerForm)
   const newPasswordValue = Form.useWatch('newPassword', changeForm)
-  const strength = useMemo(() => scorePassword(passwordValue || ''), [passwordValue])
-  const newStrength = useMemo(() => scorePassword(newPasswordValue || ''), [newPasswordValue])
+  const strength = useMemo(() => scorePassword(passwordValue || ''), [passwordValue, locale])
+  const newStrength = useMemo(() => scorePassword(newPasswordValue || ''), [newPasswordValue, locale])
+
+  const authCopy = {
+    login: { title: t.welcomeBack, subtitle: t.welcomeBackLead },
+    register: { title: t.createAccount, subtitle: t.createAccountLead },
+    change: { title: t.changePassword, subtitle: t.changePasswordLead },
+    reset: { title: t.resetPassword, subtitle: t.resetPasswordLead }
+  }
 
   const captchaSrc = useMemo(
     () =>
@@ -131,10 +137,10 @@ export default function LoginPage() {
       if (data.code === 0 && data.imgData) {
         setCaptchaSvg(data.imgData)
       } else {
-        toast.error(data.msg || '验证码加载失败')
+        toast.error(data.msg || strings().captchaFailed)
       }
     } catch (error) {
-      toast.error(getErrorMessage(error, '验证码加载失败'))
+      toast.error(getErrorMessage(error, strings().captchaFailed))
     } finally {
       setCaptchaLoading(false)
     }
@@ -165,7 +171,7 @@ export default function LoginPage() {
         freeLogin: Boolean(values.freeLogin)
       })
       if (data.code !== 0 || !data.token) {
-        toast.error(data.msg || '登录失败，请稍后重试')
+        toast.error(data.msg || t.loginFailed)
         return
       }
       useAuthStore.getState().signIn({
@@ -174,10 +180,10 @@ export default function LoginPage() {
         refreshToken: data.refreshToken ?? null,
         freeLogin: Boolean(values.freeLogin)
       })
-      toast.success('登录成功，欢迎回来')
+      toast.success(t.loginSuccess)
       navigate(paths.chat, { replace: true })
     } catch (error) {
-      toast.error(getErrorMessage(error, '登录失败，请稍后重试'))
+      toast.error(getErrorMessage(error, t.loginFailed))
     } finally {
       setLoginLoading(false)
     }
@@ -193,7 +199,7 @@ export default function LoginPage() {
   const handleChangePassword = async (values: ChangePasswordValues) => {
     if (changeLoading) return
     if (values.password === values.newPassword) {
-      toast.error('新密码不能与当前密码相同')
+      toast.error(t.passwordSame)
       return
     }
     setChangeLoading(true)
@@ -205,15 +211,15 @@ export default function LoginPage() {
       ])
       const { data } = await authApi.changePassword({ user, password, newPassword })
       if (data.code !== 0) {
-        toast.error(data.msg || '密码修改失败，请稍后重试')
+        toast.error(data.msg || t.passwordChangeFailed)
         return
       }
-      toast.success('密码修改成功，请重新登录')
+      toast.success(t.passwordChanged)
       loginForm.setFieldsValue({ user: values.user.trim(), password: '' })
       changeForm.resetFields()
       setMode('login')
     } catch (error) {
-      toast.error(getErrorMessage(error, '密码修改失败，请稍后重试'))
+      toast.error(getErrorMessage(error, t.passwordChangeFailed))
     } finally {
       setChangeLoading(false)
     }
@@ -229,16 +235,16 @@ export default function LoginPage() {
         captcha: values.captcha.trim()
       })
       if (data.code !== 0) {
-        toast.error(data.msg || '重置失败，请稍后重试')
+        toast.error(data.msg || t.resetFailed)
         void loadCaptcha()
         resetForm.setFieldValue('captcha', '')
         return
       }
-      toast.success(data.msg || '重置链接已发送，请查收邮箱')
+      toast.success(data.msg || t.resetSent)
       resetForm.resetFields()
       setMode('login')
     } catch (error) {
-      toast.error(getErrorMessage(error, '重置失败，请稍后重试'))
+      toast.error(getErrorMessage(error, t.resetFailed))
     } finally {
       setResetLoading(false)
     }
@@ -249,11 +255,11 @@ export default function LoginPage() {
     event.target.value = ''
     if (!file) return
     if (!['image/png', 'image/jpeg', 'image/jpg'].includes(file.type)) {
-      toast.error('仅支持 JPG / PNG 格式的图片')
+      toast.error(t.avatarType)
       return
     }
     if (file.size > 2 * 1024 * 1024) {
-      toast.error('图片大小不能超过 2MB')
+      toast.error(t.avatarSize)
       return
     }
     const reader = new FileReader()
@@ -276,18 +282,18 @@ export default function LoginPage() {
         captcha: values.captcha.trim()
       })
       if (data.code !== 0) {
-        toast.error(data.msg || '注册失败，请稍后重试')
+        toast.error(data.msg || t.registerFailed)
         void loadCaptcha()
         return
       }
-      toast.success('注册成功，请登录')
+      toast.success(t.registerSuccess)
       setMode('login')
       loginForm.setFieldsValue({ user: values.user.trim() })
       registerForm.resetFields()
       setAvatar('')
       setCaptchaSvg('')
     } catch (error) {
-      toast.error(getErrorMessage(error, '注册失败，请稍后重试'))
+      toast.error(getErrorMessage(error, t.registerFailed))
       void loadCaptcha()
     } finally {
       setRegisterLoading(false)
@@ -300,46 +306,49 @@ export default function LoginPage() {
         <div className="auth-visual-glow" />
         <div className="auth-visual-brand">
           <BrandMark size={44} />
-          <span>未来智匠 · Wise Forge</span>
+          <span>{t.brandFull}</span>
         </div>
 
         <div className="auth-visual-copy">
           <h1>
-            让每一次思考
+            {t.heroTitleA}
             <br />
-            都有回响
+            {t.heroTitleB}
           </h1>
-          <p>与 DeepSeek 深度对话，写作、编程、分析问题，一气呵成。</p>
+          <p>{t.heroLead}</p>
         </div>
 
         <ul className="auth-features">
           <li>
-            <span>✦</span> 流式增量输出
+            <span>✦</span> {t.featureStream}
           </li>
           <li>
-            <span>✦</span> 深度思考模式
+            <span>✦</span> {t.featureThink}
           </li>
           <li>
-            <span>✦</span> 多轮上下文记忆
+            <span>✦</span> {t.featureMemory}
           </li>
         </ul>
 
         <div className="auth-visual-foot">
-          <span>© {new Date().getFullYear()} 未来智匠 Wise Forge</span>
+          <span>© {new Date().getFullYear()} {t.brandLine}</span>
           <IcpRecord />
         </div>
       </aside>
 
       <main className="auth-panel">
+        <div className="auth-lang">
+          <LanguageSwitch />
+        </div>
         <div className="auth-card">
           <div className="auth-mobile-brand">
             <BrandMark size={36} />
-            <span>未来智匠 Wise Forge</span>
+            <span>{t.brandLine}</span>
           </div>
 
           <header className="auth-head">
-            <h2>{AUTH_COPY[mode].title}</h2>
-            <p>{AUTH_COPY[mode].subtitle}</p>
+            <h2>{authCopy[mode].title}</h2>
+            <p>{authCopy[mode].subtitle}</p>
           </header>
 
           {mode === 'change' ? (
@@ -351,16 +360,16 @@ export default function LoginPage() {
               onFinish={handleChangePassword}
             >
               <Form.Item name="user" rules={[usernameRule]}>
-                <Input prefix={<UserOutlined />} placeholder="账号" autoComplete="username" maxLength={64} />
+                <Input prefix={<UserOutlined />} placeholder={t.account} autoComplete="username" maxLength={64} />
               </Form.Item>
 
               <Form.Item
                 name="password"
-                rules={[{ required: true, message: '请输入当前密码' }]}
+                rules={[{ required: true, message: t.enterCurrentPassword }]}
               >
                 <Input.Password
                   prefix={<LockOutlined />}
-                  placeholder="当前密码"
+                  placeholder={t.currentPassword}
                   autoComplete="current-password"
                 />
               </Form.Item>
@@ -368,7 +377,7 @@ export default function LoginPage() {
               <Form.Item name="newPassword" rules={[passwordRule]}>
                 <Input.Password
                   prefix={<LockOutlined />}
-                  placeholder="新密码（至少 8 位）"
+                  placeholder={t.newPassword}
                   autoComplete="new-password"
                 />
               </Form.Item>
@@ -397,19 +406,19 @@ export default function LoginPage() {
               >
                 <Input.Password
                   prefix={<LockOutlined />}
-                  placeholder="确认新密码"
+                  placeholder={t.confirmNewPassword}
                   autoComplete="new-password"
                 />
               </Form.Item>
 
               <Form.Item className="auth-submit">
                 <Button type="primary" htmlType="submit" block size="large" loading={changeLoading}>
-                  确认修改
+                  {t.confirmChange}
                 </Button>
               </Form.Item>
 
               <button type="button" className="auth-back" onClick={() => setMode('login')}>
-                返回登录
+                {t.backToLogin}
               </button>
             </Form>
           ) : mode === 'reset' ? (
@@ -421,17 +430,17 @@ export default function LoginPage() {
               onFinish={handleResetPassword}
             >
               <Form.Item name="user" rules={[usernameRule]}>
-                <Input prefix={<UserOutlined />} placeholder="账号" autoComplete="username" maxLength={64} />
+                <Input prefix={<UserOutlined />} placeholder={t.account} autoComplete="username" maxLength={64} />
               </Form.Item>
 
               <Form.Item
                 name="email"
                 rules={[
-                  { required: true, message: '请输入注册邮箱' },
-                  { type: 'email', message: '邮箱格式不正确' }
+                  { required: true, message: t.enterEmail },
+                  { type: 'email', message: t.emailInvalid }
                 ]}
               >
-                <Input prefix={<MailOutlined />} placeholder="注册邮箱" autoComplete="email" />
+                <Input prefix={<MailOutlined />} placeholder={t.email} autoComplete="email" />
               </Form.Item>
 
               <Form.Item>
@@ -439,15 +448,15 @@ export default function LoginPage() {
                   <Form.Item
                     name="captcha"
                     noStyle
-                    rules={[{ required: true, message: '请输入验证码' }]}
+                    rules={[{ required: true, message: t.enterCaptcha }]}
                   >
-                    <Input prefix={<SafetyOutlined />} placeholder="验证码" maxLength={6} />
+                    <Input prefix={<SafetyOutlined />} placeholder={t.captcha} maxLength={6} />
                   </Form.Item>
                   <button type="button" className="captcha-addon" onClick={() => void loadCaptcha()}>
                     {captchaSrc ? (
-                      <img className="captcha-img" src={captchaSrc} alt="验证码，点击刷新" />
+                      <img className="captcha-img" src={captchaSrc} alt={t.captchaAlt} />
                     ) : (
-                      captchaLoading ? '加载中…' : '获取验证码'
+                      captchaLoading ? t.loading : t.getCaptcha
                     )}
                   </button>
                 </div>
@@ -455,12 +464,12 @@ export default function LoginPage() {
 
               <Form.Item className="auth-submit">
                 <Button type="primary" htmlType="submit" block size="large" loading={resetLoading}>
-                  重置密码
+                  {t.resetPassword}
                 </Button>
               </Form.Item>
 
               <button type="button" className="auth-back" onClick={() => setMode('login')}>
-                返回登录
+                {t.backToLogin}
               </button>
             </Form>
           ) : (
@@ -471,7 +480,7 @@ export default function LoginPage() {
             items={[
               {
                 key: 'login',
-                label: '登录',
+                label: t.login,
                 children: (
                   <Form
                     form={loginForm}
@@ -482,32 +491,32 @@ export default function LoginPage() {
                   >
                     <Form.Item
                       name="user"
-                      rules={[{ required: true, whitespace: true, message: '请输入账号或邮箱' }]}
+                      rules={[{ required: true, whitespace: true, message: t.enterAccountOrEmail }]}
                     >
-                      <Input prefix={<UserOutlined />} placeholder="账号或邮箱" autoComplete="username" />
+                      <Input prefix={<UserOutlined />} placeholder={t.accountOrEmail} autoComplete="username" />
                     </Form.Item>
 
                     <Form.Item
                       name="password"
-                      rules={[{ required: true, message: '请输入密码' }]}
+                      rules={[{ required: true, message: t.enterPassword }]}
                     >
                       <Input.Password
                         prefix={<LockOutlined />}
-                        placeholder="密码"
+                        placeholder={t.password}
                         autoComplete="current-password"
                       />
                     </Form.Item>
 
                     <div className="auth-form-row">
                       <Form.Item name="freeLogin" valuePropName="checked" noStyle>
-                        <Checkbox>30 天内免登录</Checkbox>
+                        <Checkbox>{t.stayLoggedIn}</Checkbox>
                       </Form.Item>
                       <div className="auth-links">
                         <button type="button" onClick={() => openAccountForm('change')}>
-                          修改密码
+                          {t.changePassword}
                         </button>
                         <button type="button" onClick={() => openAccountForm('reset')}>
-                          忘记密码
+                          {t.forgotPassword}
                         </button>
                       </div>
                     </div>
@@ -520,7 +529,7 @@ export default function LoginPage() {
                         size="large"
                         loading={loginLoading}
                       >
-                        登录
+                        {t.login}
                       </Button>
                     </Form.Item>
 
@@ -529,7 +538,7 @@ export default function LoginPage() {
               },
               {
                 key: 'register',
-                label: '注册',
+                label: t.register,
                 children: (
                   <Form
                     form={registerForm}
@@ -545,14 +554,14 @@ export default function LoginPage() {
                         onClick={() => avatarInputRef.current?.click()}
                       >
                         {avatar ? (
-                          <img src={avatar} alt="头像预览" />
+                          <img src={avatar} alt={t.avatarPreview} />
                         ) : (
                           <PlusOutlined />
                         )}
                       </button>
                       <div className="avatar-upload-text">
-                        <strong>头像（可选）</strong>
-                        <span>支持 JPG / PNG，不超过 2MB</span>
+                        <strong>{t.avatarOptional}</strong>
+                        <span>{t.avatarHint}</span>
                       </div>
                       <input
                         ref={avatarInputRef}
@@ -565,23 +574,23 @@ export default function LoginPage() {
 
                     <Form.Item
                       name="name"
-                      rules={[{ required: true, whitespace: true, message: '请输入昵称' }]}
+                      rules={[{ required: true, whitespace: true, message: t.enterNickname }]}
                     >
-                      <Input prefix={<UserOutlined />} placeholder="昵称" maxLength={20} />
+                      <Input prefix={<UserOutlined />} placeholder={t.nickname} maxLength={20} />
                     </Form.Item>
 
                     <Form.Item name="user" rules={[usernameRule]}>
-                      <Input prefix={<UserOutlined />} placeholder="账号" autoComplete="username" maxLength={64} />
+                      <Input prefix={<UserOutlined />} placeholder={t.account} autoComplete="username" maxLength={64} />
                     </Form.Item>
 
-                    <Form.Item name="email" rules={[{ required: true, type: 'email', message: '请输入有效的邮箱' }]}>
-                      <Input prefix={<MailOutlined />} placeholder="邮箱（用于找回密码）" />
+                    <Form.Item name="email" rules={[{ required: true, type: 'email', message: t.emailValid }]}>
+                      <Input prefix={<MailOutlined />} placeholder={t.emailHint} />
                     </Form.Item>
 
                     <Form.Item name="password" rules={[passwordRule]}>
                       <Input.Password
                         prefix={<LockOutlined />}
-                        placeholder="密码"
+                        placeholder={t.password}
                         autoComplete="new-password"
                       />
                     </Form.Item>
@@ -608,7 +617,7 @@ export default function LoginPage() {
                       rules={[confirmRule('password')]}
                       dependencies={['password']}
                     >
-                      <Input.Password prefix={<LockOutlined />} placeholder="确认密码" />
+                      <Input.Password prefix={<LockOutlined />} placeholder={t.confirmPassword} />
                     </Form.Item>
 
                     <Form.Item>
@@ -616,11 +625,11 @@ export default function LoginPage() {
                         <Form.Item
                           name="captcha"
                           noStyle
-                          rules={[{ required: true, message: '请输入验证码' }]}
+                          rules={[{ required: true, message: t.enterCaptcha }]}
                         >
                           <Input
                             prefix={<SafetyOutlined />}
-                            placeholder="验证码"
+                            placeholder={t.captcha}
                             maxLength={6}
                           />
                         </Form.Item>
@@ -633,10 +642,10 @@ export default function LoginPage() {
                             <img
                               className="captcha-img"
                               src={captchaSrc}
-                              alt="验证码，点击刷新"
+                              alt={t.captchaAlt}
                             />
                           ) : (
-                            captchaLoading ? '加载中…' : '获取验证码'
+                            captchaLoading ? t.loading : t.getCaptcha
                           )}
                         </button>
                       </div>
@@ -650,7 +659,7 @@ export default function LoginPage() {
                         size="large"
                         loading={registerLoading}
                       >
-                        注册
+                        {t.register}
                       </Button>
                     </Form.Item>
 
@@ -662,7 +671,7 @@ export default function LoginPage() {
           )}
         </div>
         <div className="auth-mobile-foot">
-          <span>© {new Date().getFullYear()} 未来智匠 Wise Forge</span>
+          <span>© {new Date().getFullYear()} {t.brandLine}</span>
           <IcpRecord />
         </div>
       </main>

@@ -16,6 +16,7 @@ import {
   WarningOutlined
 } from '@ant-design/icons'
 import type { ChatMessage, MessageVersion, SearchSource } from '@/types'
+import { useI18n } from '@/i18n/useI18n'
 import BrandMark from '@/components/BrandMark'
 import MarkdownStream from './MarkdownStream'
 import SourceDrawer from './SourceDrawer'
@@ -40,8 +41,9 @@ interface MessageItemProps {
 }
 
 function TypingDots() {
+  const { t } = useI18n()
   return (
-    <span className="typing-dots" aria-label="正在生成">
+    <span className="typing-dots" aria-label={t.generating}>
       <i />
       <i />
       <i />
@@ -50,6 +52,7 @@ function TypingDots() {
 }
 
 function ThinkingPanel({ reasoning, streaming }: { reasoning: string; streaming: boolean }) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(streaming)
   const bodyRef = useRef<HTMLDivElement>(null)
 
@@ -66,7 +69,7 @@ function ThinkingPanel({ reasoning, streaming }: { reasoning: string; streaming:
         <span className="thinking-icon">
           <BulbOutlined />
         </span>
-        <span className="thinking-title">{streaming ? '正在深度思考…' : '深度思考'}</span>
+        <span className="thinking-title">{streaming ? t.thinkingNow : t.thinking}</span>
         <DownOutlined className="thinking-arrow" />
       </button>
       {open && (
@@ -87,6 +90,7 @@ function AssistantMessage({
   canContinue = false,
   onContinue
 }: MessageItemProps) {
+  const { t } = useI18n()
   const { message: toast } = App.useApp()
   const [copied, setCopied] = useState(false)
   const [sourcesOpen, setSourcesOpen] = useState(false)
@@ -108,10 +112,10 @@ function AssistantMessage({
     try {
       await navigator.clipboard.writeText(message.content)
       setCopied(true)
-      toast.success('已复制回答')
+      toast.success(t.copiedAnswer)
       window.setTimeout(() => setCopied(false), 1500)
     } catch {
-      toast.error('复制失败，请手动选择复制')
+      toast.error(t.copyFailed)
     }
   }
 
@@ -126,7 +130,7 @@ function AssistantMessage({
         {searching && sources.length === 0 && (
           <div className="search-status-label">
             <GlobalOutlined />
-            <span>正在联网搜索…</span>
+            <span>{t.searching}</span>
           </div>
         )}
 
@@ -139,7 +143,7 @@ function AssistantMessage({
                 </span>
               ))}
             </span>
-            <span>{searching ? '正在联网搜索…' : `已检索 ${sources.length} 条资料`}</span>
+            <span>{searching ? t.searching : t.searched(sources.length)}</span>
             <RightOutlined />
           </button>
         )}
@@ -147,7 +151,7 @@ function AssistantMessage({
         {message.status === 'error' && (
           <div className="msg-error">
             <WarningOutlined />
-            <span>{message.error || 'AI 服务暂时不可用，请稍后再试'}</span>
+            <span>{message.error || t.serviceDown}</span>
           </div>
         )}
 
@@ -165,14 +169,14 @@ function AssistantMessage({
           !searching && (
             <div className="msg-typing">
               <TypingDots />
-              <span>正在思考</span>
+              <span>{t.thinkingLabel}</span>
             </div>
           )
         )}
 
         {hasContent && message.status === 'stopped' && (
           <div className="msg-note">
-            <StopOutlined /> 已停止生成
+            <StopOutlined /> {t.stopped}
           </div>
         )}
 
@@ -186,12 +190,12 @@ function AssistantMessage({
                 disabled={busy}
               >
                 <CaretRightOutlined />
-                <span>继续生成</span>
+                <span>{t.continue}</span>
               </button>
             )}
             <button type="button" className="msg-action-chip" onClick={handleCopy}>
               {copied ? <CheckOutlined /> : <CopyOutlined />}
-              <span>复制</span>
+              <span>{t.copy}</span>
             </button>
             <button
               type="button"
@@ -200,7 +204,7 @@ function AssistantMessage({
               disabled={busy && !speaking}
             >
               {speaking ? <StopOutlined /> : <SoundOutlined />}
-              <span>{speaking ? '停止朗读' : '朗读'}</span>
+              <span>{speaking ? t.stopSpeak : t.speak}</span>
             </button>
             <button
               type="button"
@@ -209,7 +213,7 @@ function AssistantMessage({
               disabled={busy}
             >
               <ReloadOutlined />
-              <span>重新生成</span>
+              <span>{t.regenerate}</span>
             </button>
           </div>
         )}
@@ -241,6 +245,7 @@ function UserMessage({
   onEdit,
   onSwitchVersion
 }: MessageItemProps) {
+  const { t } = useI18n()
   const { message: toast } = App.useApp()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(message.content)
@@ -267,23 +272,23 @@ function UserMessage({
     element.style.height = `${Math.min(Math.max(element.scrollHeight, 88), 240)}px`
   }, [editing, draft])
 
-  const initial = (userName || '我').trim().slice(0, 1)
+  const initial = (userName || t.me).trim().slice(0, 1)
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(message.content)
       setCopied(true)
-      toast.success('已复制提问')
+      toast.success(t.copiedQuestion)
       window.setTimeout(() => setCopied(false), 1500)
     } catch {
-      toast.error('复制失败，请手动选择复制')
+      toast.error(t.copyFailed)
     }
   }
 
   const submitEdit = () => {
     const text = draft.trim()
     if (!text) {
-      toast.warning('消息内容不能为空')
+      toast.warning(t.emptyMessage)
       return
     }
     setEditing(false)
@@ -300,13 +305,13 @@ function UserMessage({
           <div className="user-editor">
             <div className="user-editor-head">
               <EditOutlined />
-              <span>编辑这条消息</span>
+              <span>{t.editMessage}</span>
             </div>
             <textarea
               ref={textareaRef}
               className="user-editor-input"
               value={draft}
-              aria-label="编辑消息内容"
+              aria-label={t.editMessageLabel}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') setEditing(false)
@@ -318,12 +323,12 @@ function UserMessage({
             />
             <div className="user-editor-foot">
               <div className="user-editor-note">
-                <span>保存后保留原来的对话，并按新内容重新回答</span>
-                <span className="user-editor-kbd">Ctrl + Enter 保存 · Esc 取消</span>
+                <span>{t.editNote}</span>
+                <span className="user-editor-kbd">{t.editKeys}</span>
               </div>
               <div className="user-editor-actions">
                 <button type="button" className="user-editor-cancel" onClick={() => setEditing(false)}>
-                  取消
+                  {t.cancel}
                 </button>
                 <button
                   type="button"
@@ -332,7 +337,7 @@ function UserMessage({
                   disabled={busy || !draftReady}
                 >
                   <ReloadOutlined />
-                  重新生成
+                  {t.regenerate}
                 </button>
               </div>
             </div>
@@ -346,7 +351,7 @@ function UserMessage({
                   <button
                     type="button"
                     className="version-arrow"
-                    aria-label="前一个对话"
+                    aria-label={t.previousVersion}
                     disabled={busy || version.current <= 1}
                     onClick={() => onSwitchVersion?.(message.id, -1)}
                   >
@@ -358,7 +363,7 @@ function UserMessage({
                   <button
                     type="button"
                     className="version-arrow"
-                    aria-label="后一个对话"
+                    aria-label={t.nextVersion}
                     disabled={busy || version.current >= version.total}
                     onClick={() => onSwitchVersion?.(message.id, 1)}
                   >
@@ -367,12 +372,12 @@ function UserMessage({
                 </div>
               )}
             <div className="user-actions">
-              <Tooltip title="复制">
+              <Tooltip title={t.copy}>
                 <button type="button" className="msg-action-btn" onClick={handleCopy}>
                   {copied ? <CheckOutlined /> : <CopyOutlined />}
                 </button>
               </Tooltip>
-              <Tooltip title="编辑">
+              <Tooltip title={t.edit}>
                 <button
                   type="button"
                   className="msg-action-btn"

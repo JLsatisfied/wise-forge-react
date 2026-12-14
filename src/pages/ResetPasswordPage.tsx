@@ -7,6 +7,9 @@ import { LockOutlined } from '@ant-design/icons'
 import { authApi } from '@/api/auth'
 import { getErrorMessage } from '@/api/http'
 import BrandMark from '@/components/BrandMark'
+import LanguageSwitch from '@/components/LanguageSwitch'
+import { strings } from '@/i18n/copy'
+import { useI18n } from '@/i18n/useI18n'
 import { paths } from '@/router/paths'
 import { passwordRule, scorePassword } from '@/utils/password'
 
@@ -17,32 +20,34 @@ interface ResetFormValues {
 
 const confirmRule: Rule = ({ getFieldValue }) => ({
   validator(_, value: string) {
-    if (!value) return Promise.reject(new Error('请再次输入密码'))
+    const copy = strings()
+    if (!value) return Promise.reject(new Error(copy.enterPasswordAgain))
     if (getFieldValue('password') === value) return Promise.resolve()
-    return Promise.reject(new Error('两次输入的密码不一致'))
+    return Promise.reject(new Error(copy.passwordMismatch))
   }
 })
 
 export default function ResetPasswordPage() {
+  const { locale, t } = useI18n()
   const { message: toast } = App.useApp()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const token = params.get('token') || ''
   const [form] = Form.useForm<ResetFormValues>()
   const passwordValue = Form.useWatch('password', form)
-  const strength = useMemo(() => scorePassword(passwordValue || ''), [passwordValue])
+  const strength = useMemo(() => scorePassword(passwordValue || ''), [passwordValue, locale])
 
   const handleFinish = async (values: ResetFormValues) => {
     try {
       const { data } = await authApi.confirmReset({ token, password: values.password })
       if (data.code !== 0) {
-        toast.error(data.msg || '链接已失效，请重新申请重置')
+        toast.error(data.msg || t.resetLinkExpired)
         return
       }
-      toast.success(data.msg || '密码已更新，请使用新密码登录')
+      toast.success(data.msg || t.passwordUpdated)
       navigate(paths.login, { replace: true })
     } catch (error) {
-      toast.error(getErrorMessage(error, '密码更新失败，请稍后重试'))
+      toast.error(getErrorMessage(error, t.passwordUpdateFailed))
     }
   }
 
@@ -52,26 +57,29 @@ export default function ResetPasswordPage() {
         <div className="auth-visual-glow" />
         <div className="auth-visual-brand">
           <BrandMark size={44} />
-          <span>未来智匠 · Wise Forge</span>
+          <span>{t.brandFull}</span>
         </div>
         <div className="auth-visual-copy">
           <h1>
-            设置一个
+            {t.resetHeroA}
             <br />
-            新的密码
+            {t.resetHeroB}
           </h1>
-          <p>链接 30 分钟内有效。设置完成之前，原来的密码仍然可以登录。</p>
+          <p>{t.resetHeroLead}</p>
         </div>
       </aside>
       <main className="auth-panel">
+        <div className="auth-lang">
+          <LanguageSwitch />
+        </div>
         <div className="auth-card">
           <div className="auth-mobile-brand">
             <BrandMark size={36} />
-            <span>未来智匠 Wise Forge</span>
+            <span>{t.brandLine}</span>
           </div>
           <header className="auth-head">
-            <h2>设置新密码</h2>
-            <p>{token ? '请输入并确认你的新密码' : '这个重置链接不完整'}</p>
+            <h2>{t.setNewPassword}</h2>
+            <p>{token ? t.resetEnter : t.resetIncomplete}</p>
           </header>
           {token ? (
             <Form
@@ -84,7 +92,7 @@ export default function ResetPasswordPage() {
               <Form.Item name="password" rules={[passwordRule]}>
                 <Input.Password
                   prefix={<LockOutlined />}
-                  placeholder="新密码（至少 8 位）"
+                  placeholder={t.newPassword}
                   autoComplete="new-password"
                 />
               </Form.Item>
@@ -105,19 +113,19 @@ export default function ResetPasswordPage() {
               <Form.Item name="confirmPassword" rules={[confirmRule]} dependencies={['password']}>
                 <Input.Password
                   prefix={<LockOutlined />}
-                  placeholder="确认新密码"
+                  placeholder={t.confirmNewPassword}
                   autoComplete="new-password"
                 />
               </Form.Item>
               <Form.Item className="auth-submit">
                 <Button type="primary" htmlType="submit" block size="large">
-                  确认新密码
+                  {t.confirmNew}
                 </Button>
               </Form.Item>
             </Form>
           ) : (
             <Button type="primary" block size="large" onClick={() => navigate(paths.login)}>
-              返回登录
+              {t.backToLogin}
             </Button>
           )}
         </div>

@@ -1,11 +1,13 @@
 import '@/styles/chat-skeleton.css'
+import { useI18n } from '@/i18n/useI18n'
 
 const CONV_WIDTHS = ['78%', '62%', '88%', '54%', '70%', '46%']
 
 /** 对话页加载时的整页骨架，替代转圈和「加载中」文案。 */
 export default function ChatSkeleton() {
+  const { t } = useI18n()
   return (
-    <div className="chat-sk" role="status" aria-label="正在加载对话">
+    <div className="chat-sk" role="status" aria-label={t.loadingChat}>
       <aside className="chat-sk-side">
         <div className="chat-sk-brand">
           <span className="chat-sk-block chat-sk-logo" />
@@ -43,8 +45,9 @@ export default function ChatSkeleton() {
 
 /** 侧栏对话列表还在读取时，用几行占位，不显示「正在读取」。 */
 export function ConversationListSkeleton() {
+  const { t } = useI18n()
   return (
-    <div className="chat-sk-list" role="status" aria-label="正在读取对话">
+    <div className="chat-sk-list" role="status" aria-label={t.loadingList}>
       {CONV_WIDTHS.map((width) => (
         <span key={width} className="chat-sk-block chat-sk-conv" style={{ width }} />
       ))}

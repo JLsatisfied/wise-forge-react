@@ -1,6 +1,8 @@
 import { useSyncExternalStore, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { MenuOutlined, MoonOutlined, SearchOutlined, SunOutlined } from '@ant-design/icons'
+import LanguageSwitch from '@/components/LanguageSwitch'
+import { useI18n } from '@/i18n/useI18n'
 import { getStoredTheme, setTheme, subscribeTheme } from '@/utils/theme'
 
 export type ChatPresence = 'idle' | 'connecting' | 'generating'
@@ -13,10 +15,10 @@ interface ChatHeaderProps {
   onToggleFind?: () => void
 }
 
-const PRESENCE = {
-  idle: { text: 'DeepSeek · 就绪', dot: 'status-dot' },
-  connecting: { text: 'DeepSeek · 正在连接', dot: 'status-dot is-connecting is-live' },
-  generating: { text: 'DeepSeek · 正在生成', dot: 'status-dot is-generating is-live' }
+const PRESENCE_DOT = {
+  idle: 'status-dot',
+  connecting: 'status-dot is-connecting is-live',
+  generating: 'status-dot is-generating is-live'
 } as const
 
 function toggleTheme(event: MouseEvent<HTMLButtonElement>) {
@@ -35,7 +37,12 @@ function toggleTheme(event: MouseEvent<HTMLButtonElement>) {
 }
 
 export default function ChatHeader({ title, presence, onOpenSidebar, findOpen = false, onToggleFind }: ChatHeaderProps) {
-  const meta = PRESENCE[presence]
+  const { t } = useI18n()
+  const presenceText = {
+    idle: t.presenceReady,
+    connecting: t.presenceConnecting,
+    generating: t.presenceGenerating
+  }[presence]
   const theme = useSyncExternalStore(subscribeTheme, getStoredTheme, () => 'light' as const)
   const dark = theme === 'dark'
 
@@ -45,7 +52,7 @@ export default function ChatHeader({ title, presence, onOpenSidebar, findOpen = 
         type="button"
         className="icon-btn mobile-menu-btn"
         onClick={onOpenSidebar}
-        aria-label="打开对话列表"
+        aria-label={t.openSidebar}
       >
         <MenuOutlined />
       </button>
@@ -53,8 +60,8 @@ export default function ChatHeader({ title, presence, onOpenSidebar, findOpen = 
       <div className="chat-header-info">
         <div className="chat-header-title">{title}</div>
         <div className="chat-header-sub" aria-live="polite">
-          <span className={meta.dot} />
-          {meta.text}
+          <span className={PRESENCE_DOT[presence]} />
+          {presenceText}
         </div>
       </div>
 
@@ -64,7 +71,7 @@ export default function ChatHeader({ title, presence, onOpenSidebar, findOpen = 
             type="button"
             className={findOpen ? 'icon-btn is-on' : 'icon-btn'}
             onClick={onToggleFind}
-            aria-label="在这段对话中查找"
+            aria-label={t.findInChat}
             aria-pressed={findOpen}
           >
             <SearchOutlined />
@@ -74,11 +81,12 @@ export default function ChatHeader({ title, presence, onOpenSidebar, findOpen = 
           type="button"
           className="icon-btn theme-toggle"
           onClick={toggleTheme}
-          aria-label={dark ? '切换到白天模式' : '切换到黑夜模式'}
+          aria-label={dark ? t.themeToLight : t.themeToDark}
           aria-pressed={dark}
         >
           {dark ? <SunOutlined /> : <MoonOutlined />}
         </button>
+        <LanguageSwitch />
       </div>
     </header>
   )

@@ -5,11 +5,15 @@ import { useParams } from 'react-router-dom'
 import { Spin } from 'antd'
 import { shareApi } from '@/api/share'
 import { getErrorMessage } from '@/api/http'
+import LanguageSwitch from '@/components/LanguageSwitch'
+import { strings } from '@/i18n/copy'
+import { useI18n } from '@/i18n/useI18n'
 import type { ChatMessage } from '@/types'
 import BrandMark from '@/components/BrandMark'
 import MarkdownStream from '@/components/chat/MarkdownStream'
 
 export default function SharePage() {
+  const { t } = useI18n()
   const { id = '' } = useParams()
   const [title, setTitle] = useState('')
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -24,14 +28,14 @@ export default function SharePage() {
       .then(({ data }) => {
         if (cancelled) return
         if (data.code !== 0) {
-          setError(data.msg || '链接不存在或已失效')
+          setError(data.msg || strings().shareMissing)
           return
         }
-        setTitle(data.title || '分享的对话')
+        setTitle(data.title || strings().sharedChat)
         setMessages(Array.isArray(data.messages) ? data.messages : [])
       })
       .catch((reason) => {
-        if (!cancelled) setError(getErrorMessage(reason, '分享内容暂时无法打开'))
+        if (!cancelled) setError(getErrorMessage(reason, strings().shareOpenFailed))
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -46,7 +50,7 @@ export default function SharePage() {
       <div className="app-splash">
         <BrandMark size={52} />
         <Spin size="small" />
-        <span>加载中…</span>
+        <span>{t.loading}</span>
       </div>
     )
   }
@@ -56,7 +60,7 @@ export default function SharePage() {
       <div className="share-page">
         <div className="share-missing">
           <BrandMark size={48} />
-          <h1>无法打开这段对话</h1>
+          <h1>{t.shareMissingTitle}</h1>
           <p>{error}</p>
         </div>
       </div>
@@ -68,9 +72,10 @@ export default function SharePage() {
       <header className="share-top">
         <BrandMark size={32} />
         <div>
-          <strong>未来智匠</strong>
-          <span>分享的对话</span>
+          <strong>{t.brand}</strong>
+          <span>{t.sharedChat}</span>
         </div>
+        <LanguageSwitch />
       </header>
       <main className="chat-column share-column">
         <h1 className="share-title">{title}</h1>
@@ -90,7 +95,7 @@ export default function SharePage() {
                 <div className="msg-main">
                   {message.reasoning ? (
                     <details className="share-reasoning">
-                      <summary>深度思考</summary>
+                      <summary>{t.thinking}</summary>
                       <p>{message.reasoning}</p>
                     </details>
                   ) : null}

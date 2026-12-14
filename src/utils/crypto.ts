@@ -1,5 +1,6 @@
 import forge from 'node-forge'
 import { authApi } from '@/api/auth'
+import { strings } from '@/i18n/copy'
 
 let cachedPublicKey = ''
 let loadingKey: Promise<string> | null = null
@@ -13,7 +14,7 @@ export function loadPublicKey(): Promise<string> {
     .publicKey()
     .then(({ data }) => {
       if (data.code !== 0 || !data.key) {
-        throw new Error(data.msg || '获取加密公钥失败，请稍后重试')
+        throw new Error(data.msg || strings().publicKeyFailed)
       }
       cachedPublicKey = data.key
       return cachedPublicKey

@@ -13,6 +13,8 @@ import {
 } from '@ant-design/icons'
 import ShareDialog from '@/components/chat/ShareDialog'
 import { ConversationListSkeleton } from '@/components/chat/ChatSkeleton'
+import { displayTitle, type Copy } from '@/i18n/copy'
+import { useI18n } from '@/i18n/useI18n'
 import type { AuthUser, Conversation } from '@/types'
 import BrandMark from '@/components/BrandMark'
 
@@ -31,13 +33,13 @@ interface SidebarProps {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-function groupLabel(timestamp: number): string {
+function groupLabel(timestamp: number, t: Copy): string {
   const now = new Date()
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
-  if (timestamp >= startOfToday) return '今天'
-  if (timestamp >= startOfToday - DAY_MS) return '昨天'
-  if (timestamp >= startOfToday - 7 * DAY_MS) return '近 7 天'
-  return '更早'
+  if (timestamp >= startOfToday) return t.today
+  if (timestamp >= startOfToday - DAY_MS) return t.yesterday
+  if (timestamp >= startOfToday - 7 * DAY_MS) return t.last7Days
+  return t.earlier
 }
 
 export default function Sidebar({
@@ -52,6 +54,7 @@ export default function Sidebar({
   onTogglePin,
   onLogout
 }: SidebarProps) {
+  const { locale, t } = useI18n()
   const { modal } = App.useApp()
   const [query, setQuery] = useState('')
   const [renaming, setRenaming] = useState<Conversation | null>(null)
@@ -61,22 +64,22 @@ export default function Sidebar({
   const visibleConversations = useMemo(() => {
     const keyword = query.trim().toLowerCase()
     if (!keyword) return conversations
-    return conversations.filter((conversation) => conversation.title.toLowerCase().includes(keyword))
-  }, [conversations, query])
+    return conversations.filter((conversation) => displayTitle(conversation.title).toLowerCase().includes(keyword))
+  }, [conversations, query, locale])
 
   const groups = useMemo(() => {
     const pinned = visibleConversations.filter((conversation) => conversation.pinnedAt)
     const map = new Map<string, Conversation[]>()
     for (const conversation of visibleConversations) {
       if (conversation.pinnedAt) continue
-      const label = groupLabel(conversation.updatedAt)
+      const label = groupLabel(conversation.updatedAt, t)
       const list = map.get(label) ?? []
       list.push(conversation)
       map.set(label, list)
     }
     const dated = Array.from(map.entries()).map(([label, items]) => ({ label, items }))
-    return pinned.length ? [{ label: '置顶', items: pinned }, ...dated] : dated
-  }, [visibleConversations])
+    return pinned.length ? [{ label: t.pinned, items: pinned }, ...dated] : dated
+  }, [t, visibleConversations])
 
   const openRename = (conversation: Conversation) => {
     setRenaming(conversation)
@@ -85,11 +88,11 @@ export default function Sidebar({
 
   const confirmDelete = (conversation: Conversation) => {
     modal.confirm({
-      title: '删除这段对话？',
-      content: '删除后将无法恢复。',
-      okText: '删除',
+      title: t.deleteChatTitle,
+      content: t.deleteChatBody,
+      okText: t.delete,
       okButtonProps: { danger: true },
-      cancelText: '取消',
+      cancelText: t.cancel,
       onOk: () => onDelete(conversation.id)
     })
   }
@@ -105,8 +108,8 @@ export default function Sidebar({
       <div className="sidebar-brand">
         <BrandMark size={34} />
         <div className="sidebar-brand-text">
-          <strong>未来智匠</strong>
-          <span>Wise Forge</span>
+          <strong>{t.brand}</strong>
+          <span>{locale === 'en' ? '未来智匠' : 'Wise Forge'}</span>
         </div>
       </div>
 
@@ -117,17 +120,17 @@ export default function Sidebar({
         icon={<PlusOutlined />}
         onClick={onNew}
       >
-        新建对话
+        {t.newChat}
       </Button>
 
       <Input
         className="conv-search"
         allowClear
         prefix={<SearchOutlined />}
-        placeholder="搜索对话"
+        placeholder={t.searchChats}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        aria-label="搜索对话"
+        aria-label={t.searchChats}
       />
 
       <div className="conv-scroll">
@@ -135,13 +138,13 @@ export default function Sidebar({
           <ConversationListSkeleton />
         ) : conversations.length === 0 ? (
           <div className="conv-empty">
-            <p>还没有对话记录</p>
-            <span>开始你的第一段对话吧</span>
+            <p>{t.noChats}</p>
+            <span>{t.noChatsHint}</span>
           </div>
         ) : visibleConversations.length === 0 ? (
           <div className="conv-empty">
-            <p>没有匹配的对话</p>
-            <span>换个标题关键词试试</span>
+            <p>{t.noMatch}</p>
+            <span>{t.noMatchHint}</span>
           </div>
         ) : (
           groups.map((group) => (
@@ -164,7 +167,7 @@ export default function Sidebar({
                   }}
                 >
                   {conversation.pinnedAt ? <PushpinFilled className="conv-pin" /> : null}
-                  <span className="conv-title">{conversation.title}</span>
+                  <span className="conv-title">{displayTitle(conversation.title)}</span>
                   <Dropdown
                     trigger={['click']}
                     placement="bottomRight"
@@ -172,14 +175,14 @@ export default function Sidebar({
                       items: [
                         {
                           key: 'pin',
-                          label: conversation.pinnedAt ? '取消置顶' : '置顶',
+                          label: conversation.pinnedAt ? t.unpin : t.pinned,
                           icon: <PushpinOutlined />
                         },
-                        { key: 'rename', label: '重命名', icon: <EditOutlined /> },
-                        { key: 'share', label: '分享', icon: <ShareAltOutlined /> },
+                        { key: 'rename', label: t.rename, icon: <EditOutlined /> },
+                        { key: 'share', label: t.share, icon: <ShareAltOutlined /> },
                         {
                           key: 'delete',
-                          label: '删除',
+                          label: t.delete,
                           icon: <DeleteOutlined />,
                           className: 'conv-menu-delete'
                         }
@@ -197,7 +200,7 @@ export default function Sidebar({
                       type="button"
                       className="conv-more"
                       onClick={(event) => event.stopPropagation()}
-                      aria-label="对话操作"
+                      aria-label={t.chatActions}
                     >
                       <MoreOutlined />
                     </button>
@@ -212,15 +215,15 @@ export default function Sidebar({
       <div className="sidebar-footer">
         <div className="sidebar-user">
           <Avatar size={32} src={user?.img_url || undefined}>
-            {!user?.img_url ? (user?.nickname || '匠').trim().slice(0, 1) : null}
+            {!user?.img_url ? (user?.nickname || t.brand).trim().slice(0, 1) : null}
           </Avatar>
           <div className="sidebar-user-meta">
-            <span>{user?.nickname || '用户'}</span>
+            <span>{user?.nickname || t.user}</span>
             <small>@{user?.username || 'unknown'}</small>
           </div>
           <button type="button" className="sidebar-logout" onClick={onLogout}>
             <LogoutOutlined />
-            <span>退出</span>
+            <span>{t.logout}</span>
           </button>
         </div>
       </div>
@@ -233,9 +236,9 @@ export default function Sidebar({
 
       <Modal
         open={Boolean(renaming)}
-        title="重命名对话"
-        okText="保存"
-        cancelText="取消"
+        title={t.renameChat}
+        okText={t.save}
+        cancelText={t.cancel}
         onOk={submitRename}
         onCancel={() => setRenaming(null)}
       >
@@ -244,7 +247,7 @@ export default function Sidebar({
           onChange={(event) => setRenameValue(event.target.value)}
           onPressEnter={submitRename}
           maxLength={40}
-          placeholder="输入对话名称"
+          placeholder={t.renamePlaceholder}
           autoFocus
         />
       </Modal>

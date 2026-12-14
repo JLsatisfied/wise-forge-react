@@ -1,4 +1,5 @@
 import { forwardRef, useImperativeHandle, useRef } from 'react'
+import { useI18n } from '@/i18n/useI18n'
 import { Button, Input, Tooltip } from 'antd'
 import type { TextAreaRef } from 'antd/es/input/TextArea'
 import { ArrowUpOutlined, BulbOutlined, GlobalOutlined, PauseOutlined } from '@ant-design/icons'
@@ -38,6 +39,7 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(
   },
   ref
 ) {
+  const { t } = useI18n()
   // 中文输入法组词期间的 Enter 不能当成发送
   const composingRef = useRef(false)
   const textAreaRef = useRef<TextAreaRef>(null)
@@ -66,7 +68,7 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(
         ref={textAreaRef}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        placeholder="输入消息，Enter 发送，Shift + Enter 换行"
+        placeholder={t.composerPlaceholder}
         autoSize={{ minRows: 1, maxRows: 6 }}
         variant="borderless"
         disabled={disabled}
@@ -87,7 +89,7 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(
 
       <div className="composer-footer">
         <div className="composer-tools">
-          <Tooltip title="先搜索互联网，再结合资料回答">
+          <Tooltip title={t.webSearchTip}>
             <button
               type="button"
               className={webSearch ? 'composer-tool is-on' : 'composer-tool'}
@@ -96,10 +98,10 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(
               disabled={busy}
             >
               <GlobalOutlined />
-              <span className="composer-tool-label">联网搜索</span>
+              <span className="composer-tool-label">{t.webSearch}</span>
             </button>
           </Tooltip>
-          <Tooltip title="模型先推理再回答，更缜密但更慢">
+          <Tooltip title={t.thinkingTip}>
             <button
               type="button"
               className={thinking ? 'composer-tool is-on' : 'composer-tool'}
@@ -108,25 +110,25 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(
               disabled={busy}
             >
               <BulbOutlined />
-              <span className="composer-tool-label">深度思考</span>
+              <span className="composer-tool-label">{t.thinking}</span>
             </button>
           </Tooltip>
         </div>
 
         <div className="composer-right">
-          <span className="composer-hint">Enter 发送 · Shift + Enter 换行</span>
+          <span className="composer-hint">{t.composerHint}</span>
           {streaming ? (
-            <Tooltip title="停止生成">
+            <Tooltip title={t.stopGenerate}>
               <Button
                 shape="circle"
                 className="send-btn stop-btn"
                 icon={<PauseOutlined />}
                 onClick={onStop}
-                aria-label="停止生成"
+                aria-label={t.stopGenerate}
               />
             </Tooltip>
           ) : (
-            <Tooltip title="发送">
+            <Tooltip title={t.send}>
               <Button
                 type="primary"
                 shape="circle"
@@ -134,7 +136,7 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(
                 icon={<ArrowUpOutlined />}
                 onClick={submit}
                 disabled={!canSend}
-                aria-label="发送"
+                aria-label={t.send}
               />
             </Tooltip>
           )}

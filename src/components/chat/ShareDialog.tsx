@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { App, Button, Modal } from 'antd'
 import { CheckOutlined, LinkOutlined } from '@ant-design/icons'
+import { useI18n } from '@/i18n/useI18n'
 import { shareApi } from '@/api/share'
 import { getErrorMessage } from '@/api/http'
 import type { Conversation } from '@/types'
@@ -24,6 +25,7 @@ function previewText(content: string) {
 }
 
 export default function ShareDialog({ conversation, userId, onClose }: ShareDialogProps) {
+  const { t } = useI18n()
   const { message: toast } = App.useApp()
   const [creating, setCreating] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -54,7 +56,7 @@ export default function ShareDialog({ conversation, userId, onClose }: ShareDial
         messages: conversation.messages
       })
       if (data.code !== 0 || !data.id) {
-        toast.error(data.msg || '分享链接创建失败')
+        toast.error(data.msg || t.shareFailed)
         return
       }
       const next = { id: data.id, fingerprint }
@@ -62,7 +64,7 @@ export default function ShareDialog({ conversation, userId, onClose }: ShareDial
       setRecord(next)
       setCopied(false)
     } catch (error) {
-      toast.error(getErrorMessage(error, '分享链接创建失败'))
+      toast.error(getErrorMessage(error, t.shareFailed))
     } finally {
       setCreating(false)
     }
@@ -73,17 +75,17 @@ export default function ShareDialog({ conversation, userId, onClose }: ShareDial
     try {
       await navigator.clipboard.writeText(link)
       setCopied(true)
-      toast.success('链接已复制')
+      toast.success(t.linkCopied)
       window.setTimeout(() => setCopied(false), 1500)
     } catch {
-      toast.error('复制失败，请手动选择复制')
+      toast.error(t.copyFailed)
     }
   }
 
   return (
     <Modal
       open={Boolean(conversation)}
-      title="分享对话"
+      title={t.shareTitle}
       footer={null}
       onCancel={onClose}
       destroyOnHidden
@@ -92,7 +94,7 @@ export default function ShareDialog({ conversation, userId, onClose }: ShareDial
     >
       {conversation && (
         <div className="share-dialog">
-          <p className="share-note">获得链接的人可以查看这段对话的副本，无法继续提问。</p>
+          <p className="share-note">{t.shareNote}</p>
           <div className="share-preview">
             {hasContent ? (
               conversation.messages.slice(0, 6).map((message) => (
@@ -100,12 +102,12 @@ export default function ShareDialog({ conversation, userId, onClose }: ShareDial
                   key={message.id}
                   className={message.role === 'user' ? 'share-line is-user' : 'share-line'}
                 >
-                  <span>{message.role === 'user' ? '你' : '未来智匠'}</span>
+                  <span>{message.role === 'user' ? t.you : t.brand}</span>
                   <p>{previewText(message.content) || '…'}</p>
                 </div>
               ))
             ) : (
-              <p className="share-empty">这段对话还没有内容</p>
+              <p className="share-empty">{t.shareEmpty}</p>
             )}
           </div>
           {link ? (
@@ -114,20 +116,20 @@ export default function ShareDialog({ conversation, userId, onClose }: ShareDial
               <input readOnly value={link} onFocus={(event) => event.currentTarget.select()} />
               <button type="button" onClick={copyLink}>
                 {copied ? <CheckOutlined /> : null}
-                {copied ? '已复制' : '复制'}
+                {copied ? t.copied : t.copy}
               </button>
             </div>
           ) : null}
           <div className="share-actions">
-            <span>{link ? '之后的新消息不会自动出现在链接里。' : '链接是当前对话的一份副本。'}</span>
+            <span>{link ? t.shareStale : t.shareFresh}</span>
             {link && stale ? (
               <Button onClick={publish} loading={creating}>
-                更新链接
+                {t.updateLink}
               </Button>
             ) : null}
             {!link ? (
               <Button type="primary" onClick={publish} loading={creating} disabled={!hasContent}>
-                创建链接
+                {t.createLink}
               </Button>
             ) : null}
           </div>

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { DEFAULT_MODEL, streamChat } from '@/api/chat'
+import { strings } from '@/i18n/copy'
 import { getErrorMessage } from '@/api/http'
 import type { ChatContextItem, MessageStatus, SearchCitation, SearchSource } from '@/types'
 import { sameSourceUrl } from '@/utils/citations'
@@ -191,7 +192,7 @@ export function useChatStream() {
           params.conversationId,
           params.messageId,
           'error',
-          'AI 未返回内容，请稍后重试'
+          strings().emptyReply
         )
       } else {
         handlers.onFinish(params.conversationId, params.messageId, 'done')
@@ -205,7 +206,7 @@ export function useChatStream() {
           params.conversationId,
           params.messageId,
           'error',
-          getErrorMessage(error, 'AI 服务暂时不可用，请稍后再试')
+          getErrorMessage(error, strings().serviceDown)
         )
       }
     } finally {

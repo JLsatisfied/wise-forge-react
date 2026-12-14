@@ -1,3 +1,4 @@
+import { strings } from '@/i18n/copy'
 import { API_BASE, getErrorMessage, http } from './http'
 import { useAuthStore } from '@/store/auth'
 import type { Conversation, ConversationBranches } from '@/types'
@@ -78,7 +79,7 @@ export const conversationApi = {
       if (data.code === 0) return { ok: true, retry: false }
       return { ok: false, retry: data.code !== 1, msg: data.msg }
     } catch (error) {
-      return { ok: false, retry: true, msg: getErrorMessage(error, '保存失败，请稍后再试') }
+      return { ok: false, retry: true, msg: getErrorMessage(error, strings().saveFailed) }
     }
   },
 
@@ -92,7 +93,7 @@ export const conversationApi = {
       const { data } = await http.post<WriteResult>('/conversations/delete', { id })
       return { ok: data.code === 0, msg: data.msg }
     } catch (error) {
-      return { ok: false, msg: getErrorMessage(error, '删除失败，请稍后再试') }
+      return { ok: false, msg: getErrorMessage(error, strings().deleteFailed) }
     }
   },
 

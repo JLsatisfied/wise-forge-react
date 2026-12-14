@@ -12,6 +12,10 @@
   border-bottom: 1px solid var(--wf-border);
 }
 
+.share-top .lang-switch {
+  margin-left: auto;
+}
+
 .share-top div {
   display: flex;
   flex-direction: column;

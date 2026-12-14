@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { App } from 'antd'
 import { API_BASE, ensureValidToken, refreshAccessToken } from '@/api/http'
+import { strings } from '@/i18n/copy'
 import { useAuthStore } from '@/store/auth'
 import { markdownToPlainText, splitSpeechText } from '@/utils/text'
 
@@ -25,7 +26,7 @@ async function requestTts(
   retried = false
 ): Promise<Response> {
   const token = await ensureValidToken()
-  if (!token) throw new Error('请先登录后再朗读')
+  if (!token) throw new Error(strings().speakLogin)
 
   const response = await fetch(`${API_BASE}tts`, {
     method: 'POST',
@@ -41,11 +42,11 @@ async function requestTts(
     const next = await refreshAccessToken()
     if (next) return requestTts(text, signal, true)
     useAuthStore.getState().clearSession()
-    throw new Error('登录已过期，请重新登录')
+    throw new Error(strings().sessionExpired)
   }
 
   if (!response.ok) {
-    let message = '语音合成失败，请稍后再试'
+    let message = strings().speakFailed
     try {
       const data = (await response.json()) as { msg?: string }
       if (data?.msg) message = data.msg
@@ -173,7 +174,7 @@ export function useSpeech() {
   ) => {
     const response = await requestTts(piece, signal)
     const reader = response.body?.getReader()
-    if (!reader) throw new Error('当前浏览器不支持流式朗读')
+    if (!reader) throw new Error(strings().speakStreamUnsupported)
 
     const collected: Uint8Array[] = []
     // 网络分片可能把 16bit 样本切断，保留奇数字节与下一片拼接
@@ -254,7 +255,7 @@ export function useSpeech() {
 
       const context = ensureContext()
       if (!context) {
-        toast.error('当前浏览器不支持语音朗读')
+        toast.error(strings().speakUnsupported)
         return
       }
 
@@ -289,7 +290,7 @@ export function useSpeech() {
       void run().catch((error: unknown) => {
         if (currentSession !== sessionRef.current || controller.signal.aborted) return
         stop()
-        toast.error(error instanceof Error ? error.message : '朗读失败，请稍后再试')
+        toast.error(error instanceof Error ? error.message : strings().speakPlayFailed)
       })
     },
     // schedulePcm / streamPiece 只依赖 ref，stop 与 toast 稳定

@@ -5,6 +5,7 @@ import BrandMark from '@/components/BrandMark'
 import ChatSkeleton from '@/components/chat/ChatSkeleton'
 import RequireAuth from '@/components/RequireAuth'
 import { useAuthStore } from '@/store/auth'
+import { useI18n } from '@/i18n/useI18n'
 import { paths } from '@/router/paths'
 
 const LoginPage = lazy(() => import('@/pages/LoginPage'))
@@ -63,11 +64,12 @@ function RootRedirect() {
 }
 
 function PageFallback() {
+  const { t } = useI18n()
   return (
     <div className="app-splash">
       <BrandMark size={52} />
       <Spin size="small" />
-      <span>加载中…</span>
+      <span>{t.loading}</span>
     </div>
   )
 }

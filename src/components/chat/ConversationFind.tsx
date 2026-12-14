@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { CloseOutlined, DownOutlined, SearchOutlined, UpOutlined } from '@ant-design/icons'
+import { useI18n } from '@/i18n/useI18n'
 
 const FIND_ALL = 'wf-find'
 const FIND_CURRENT = 'wf-find-current'
@@ -87,6 +88,7 @@ export default function ConversationFind({
   onCount,
   onClose
 }: ConversationFindProps) {
+  const { t } = useI18n()
   const inputRef = useRef<HTMLInputElement>(null)
   const scrolledKey = useRef('')
 
@@ -112,7 +114,7 @@ export default function ConversationFind({
 
   useLayoutEffect(() => clearHighlights, [])
 
-  const label = !query.trim() ? '' : count === 0 ? '无结果' : `${(index % count) + 1}/${count}`
+  const label = !query.trim() ? '' : count === 0 ? t.noResults : `${(index % count) + 1}/${count}`
 
   return (
     <div className="conv-find">
@@ -120,8 +122,8 @@ export default function ConversationFind({
       <input
         ref={inputRef}
         value={query}
-        placeholder="在这段对话中查找"
-        aria-label="在这段对话中查找"
+        placeholder={t.findInChat}
+        aria-label={t.findInChat}
         onChange={(event) => onQuery(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
@@ -134,13 +136,13 @@ export default function ConversationFind({
         }}
       />
       <span className="conv-find-count">{label}</span>
-      <button type="button" className="conv-find-btn" aria-label="上一处" disabled={count === 0} onClick={() => onStep(-1)}>
+      <button type="button" className="conv-find-btn" aria-label={t.previousHit} disabled={count === 0} onClick={() => onStep(-1)}>
         <UpOutlined />
       </button>
-      <button type="button" className="conv-find-btn" aria-label="下一处" disabled={count === 0} onClick={() => onStep(1)}>
+      <button type="button" className="conv-find-btn" aria-label={t.nextHit} disabled={count === 0} onClick={() => onStep(1)}>
         <DownOutlined />
       </button>
-      <button type="button" className="conv-find-btn" aria-label="关闭查找" onClick={onClose}>
+      <button type="button" className="conv-find-btn" aria-label={t.closeFind} onClick={onClose}>
         <CloseOutlined />
       </button>
     </div>

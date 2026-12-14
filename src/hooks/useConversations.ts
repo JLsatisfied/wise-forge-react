@@ -21,9 +21,9 @@ import {
   putStoredConversations
 } from '@/utils/conversationDb'
 import { normalizeConversation } from '@/utils/storage'
+import { isDefaultTitle, strings } from '@/i18n/copy'
+import { useI18n } from '@/i18n/useI18n'
 import { uid } from '@/utils/id'
-
-const DEFAULT_TITLE = '新对话'
 const TITLE_MAX_LENGTH = 32
 
 function pendingKey(userId: number): string {
@@ -62,11 +62,12 @@ function compareConversations(a: Conversation, b: Conversation): number {
 
 export function makeConversationTitle(text: string): string {
   const clean = text.replace(/\s+/g, ' ').trim()
-  if (!clean) return DEFAULT_TITLE
+  if (!clean) return strings().newChat
   return clean.length > TITLE_MAX_LENGTH ? `${clean.slice(0, TITLE_MAX_LENGTH)}…` : clean
 }
 
 export function useConversations(userId: number) {
+  const { t } = useI18n()
   const { message: toast } = App.useApp()
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -285,7 +286,7 @@ export function useConversations(userId: number) {
     const now = Date.now()
     const conversation: Conversation = {
       id: uid(),
-      title: DEFAULT_TITLE,
+      title: t.newChat,
       createdAt: now,
       updatedAt: now,
       messages: [],
@@ -295,7 +296,7 @@ export function useConversations(userId: number) {
     setConversations((prev) => [conversation, ...prev.filter((conv) => conv.messages.length > 0)])
     setActiveId(conversation.id)
     return conversation
-  }, [])
+  }, [t])
 
   const selectConversation = useCallback((id: string) => {
     setActiveId(id)
@@ -306,7 +307,7 @@ export function useConversations(userId: number) {
       try {
         await putStoredConversation(userId, next)
       } catch {
-        toast.error('服务器已更新，本地记录写入失败')
+        toast.error(strings().localWriteFailed)
       }
       const updated = latestRef.current.map((item) => (item.id === id ? next : item))
       latestRef.current = updated
@@ -324,13 +325,13 @@ export function useConversations(userId: number) {
             ? await conversationApi.removeResult(id)
             : { ok: true as const, msg: undefined }
           if (!result.ok) {
-            toast.error(result.msg || '删除失败，请稍后再试')
+            toast.error(result.msg || strings().deleteFailed)
             return false
           }
           try {
             await deleteStoredConversation(userId, id)
           } catch {
-            toast.error('服务器已删除，本地记录清理失败')
+            toast.error(strings().localDeleteFailed)
           }
           const updated = latestRef.current.filter((conv) => conv.id !== id)
           latestRef.current = updated
@@ -356,7 +357,7 @@ export function useConversations(userId: number) {
         try {
           const result = await conversationApi.commit(next)
           if (!result.ok) {
-            toast.error(result.msg || (next.pinnedAt ? '置顶失败，请稍后再试' : '取消置顶失败，请稍后再试'))
+            toast.error(result.msg || (next.pinnedAt ? strings().pinFailed : strings().unpinFailed))
             return false
           }
           await applyCommitted(id, next)
@@ -373,14 +374,14 @@ export function useConversations(userId: number) {
       enqueue(id, async () => {
         const current = latestRef.current.find((item) => item.id === id)
         if (!current) return false
-        const nextTitle = title.replace(/\s+/g, ' ').trim() || DEFAULT_TITLE
+        const nextTitle = title.replace(/\s+/g, ' ').trim() || strings().newChat
         if (current.title === nextTitle) return true
         const next = { ...current, title: nextTitle }
         metaRef.current.add(id)
         try {
           const result = await conversationApi.commit(next)
           if (!result.ok) {
-            toast.error(result.msg || '重命名失败，请稍后再试')
+            toast.error(result.msg || strings().renameFailed)
             return false
           }
           await applyCommitted(id, next)
@@ -463,7 +464,7 @@ export function useConversations(userId: number) {
         if (conv.id !== conversationId) return conv
         const firstUser = messages.find((msg) => msg.role === 'user')
         const title =
-          conv.title === DEFAULT_TITLE && firstUser
+          isDefaultTitle(conv.title) && firstUser
             ? makeConversationTitle(firstUser.content)
             : conv.title
         const branches = appendMessagesToBranches(

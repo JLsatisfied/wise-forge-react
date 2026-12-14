@@ -1,7 +1,9 @@
-import { useSyncExternalStore } from 'react'
 import { App as AntdApp, ConfigProvider, theme as antdTheme } from 'antd'
 import type { ThemeConfig } from 'antd'
+import { useSyncExternalStore } from 'react'
+import enUS from 'antd/locale/en_US'
 import zhCN from 'antd/locale/zh_CN'
+import { getLocale, subscribeLocale } from '@/i18n/locale'
 import { RouterProvider } from 'react-router-dom'
 import { router } from '@/router'
 import { getThemeSnapshot, subscribeTheme } from '@/utils/theme'
@@ -46,8 +48,9 @@ const DARK_THEME: ThemeConfig = {
 
 export default function App() {
   const themeMode = useSyncExternalStore(subscribeTheme, getThemeSnapshot, () => 'light' as const)
+  const locale = useSyncExternalStore(subscribeLocale, getLocale, () => 'zh' as const)
   return (
-    <ConfigProvider locale={zhCN} theme={themeMode === 'dark' ? DARK_THEME : THEME}>
+    <ConfigProvider locale={locale === 'en' ? enUS : zhCN} theme={themeMode === 'dark' ? DARK_THEME : THEME}>
       <AntdApp>
         <RouterProvider router={router} />
       </AntdApp>

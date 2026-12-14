@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Drawer } from 'antd'
 import { CloseOutlined, ExportOutlined, GlobalOutlined } from '@ant-design/icons'
+import { useI18n } from '@/i18n/useI18n'
 import type { SearchSource } from '@/types'
 
 interface SourceDrawerProps {
@@ -45,6 +46,7 @@ function SiteIcon({ source }: { source: SearchSource }) {
 }
 
 export default function SourceDrawer({ open, sources, focusIndex, onClose }: SourceDrawerProps) {
+  const { t } = useI18n()
   useEffect(() => {
     if (!open || focusIndex === null) return
     const timer = window.setTimeout(() => {
@@ -72,10 +74,10 @@ export default function SourceDrawer({ open, sources, focusIndex, onClose }: Sou
             <GlobalOutlined />
           </span>
           <div className="source-drawer-titles">
-            <h3>联网资料</h3>
-            <p>共 {sources.length} 条 · 点击卡片查看原文</p>
+            <h3>{t.sourcesTitle}</h3>
+            <p>{t.sourcesSummary(sources.length)}</p>
           </div>
-          <button type="button" className="source-drawer-close" aria-label="关闭联网资料" onClick={onClose}>
+          <button type="button" className="source-drawer-close" aria-label={t.closeSources} onClick={onClose}>
             <CloseOutlined />
           </button>
         </header>

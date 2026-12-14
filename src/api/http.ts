@@ -1,5 +1,6 @@
 import axios from 'axios'
 import type { AxiosError, InternalAxiosRequestConfig } from 'axios'
+import { strings } from '@/i18n/copy'
 import { useAuthStore } from '@/store/auth'
 import type { SessionPayload } from '@/types'
 
@@ -122,15 +123,15 @@ http.interceptors.response.use(
   }
 )
 
-/** 从 axios / fetch 异常里提取可展示的中文提示 */
-export function getErrorMessage(error: unknown, fallback = '网络异常，请稍后再试'): string {
+/** 从 axios / fetch 异常里提取可展示的提示。未传 fallback 时跟随当前界面语言 */
+export function getErrorMessage(error: unknown, fallback = strings().network): string {
   if (axios.isAxiosError(error)) {
     const data = error.response?.data as { msg?: string } | undefined
     if (data?.msg) return data.msg
-    if (error.code === 'ECONNABORTED') return '请求超时，请稍后再试'
-    if (error.response?.status === 401) return '登录已过期，请重新登录'
+    if (error.code === 'ECONNABORTED') return strings().timeout
+    if (error.response?.status === 401) return strings().sessionExpired
     if (error.response?.status && error.response.status >= 500) {
-      return '服务暂时不可用，请稍后再试'
+      return strings().serviceDown
     }
   }
   if (error instanceof Error && error.message) return error.message

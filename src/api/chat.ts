@@ -1,3 +1,4 @@
+import { strings } from '@/i18n/copy'
 import { API_BASE, ensureValidToken, refreshAccessToken } from './http'
 import { useAuthStore } from '@/store/auth'
 import type { ChatContextItem, ChatResponseChunk, SearchCitation, SearchSource } from '@/types'
@@ -31,7 +32,7 @@ async function requestStream(
   retried = false
 ): Promise<void> {
   const token = await ensureValidToken()
-  if (!token) throw new ChatStreamError('请先登录后再对话')
+  if (!token) throw new ChatStreamError(strings().loginRequired)
 
   const response = await fetch(CHAT_ENDPOINT, {
     method: 'POST',
@@ -48,11 +49,11 @@ async function requestStream(
     const next = await refreshAccessToken()
     if (next) return requestStream(payload, handlers, signal, true)
     useAuthStore.getState().clearSession()
-    throw new ChatStreamError('登录已过期，请重新登录')
+    throw new ChatStreamError(strings().sessionExpired)
   }
 
   if (!response.ok) {
-    let message = 'AI 服务暂时不可用，请稍后再试'
+    let message = strings().serviceDown
     try {
       const data = (await response.json()) as { msg?: string }
       if (data?.msg) message = data.msg
@@ -65,7 +66,7 @@ async function requestStream(
   const contentType = response.headers.get('content-type') || ''
   if (!contentType.includes('text/event-stream')) {
     // 中间件错误等场景可能返回 200 + JSON，这里转成可展示的错误
-    let message = 'AI 服务暂时不可用，请稍后再试'
+    let message = strings().serviceDown
     const text = await response.text()
     try {
       const data = JSON.parse(text) as { msg?: string; message?: string }
@@ -76,7 +77,7 @@ async function requestStream(
     throw new ChatStreamError(message)
   }
 
-  if (!response.body) throw new ChatStreamError('当前浏览器不支持流式响应')
+  if (!response.body) throw new ChatStreamError(strings().streamUnsupported)
 
   await readEventStream(response.body, handlers)
 }

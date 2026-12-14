@@ -7,6 +7,8 @@ import { paths } from '@/router/paths'
 import { Drawer } from 'antd'
 import { DownOutlined } from '@ant-design/icons'
 import { authApi } from '@/api/auth'
+import { displayTitle, strings } from '@/i18n/copy'
+import { useI18n } from '@/i18n/useI18n'
 import { useAuthStore } from '@/store/auth'
 import { useConversations } from '@/hooks/useConversations'
 import { useChatStream } from '@/hooks/useChatStream'
@@ -33,9 +35,8 @@ interface StartTurnParams {
   resume?: ChatMessage
 }
 
-const CONTINUE_PROMPT = '请从上次中断的地方继续写完，不要重复已经写过的内容。'
-
 export default function ChatPage() {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const user = useAuthStore((state) => state.user)
   const userId = user?.id ?? 0
@@ -214,7 +215,7 @@ export default function ChatPage() {
       }
       if (resume?.content.trim()) {
         context.push({ role: 'assistant', content: resume.content })
-        context.push({ role: 'user', content: CONTINUE_PROMPT })
+        context.push({ role: 'user', content: strings().continuePrompt })
       }
 
       try {
@@ -408,7 +409,7 @@ export default function ChatPage() {
     navigate(paths.login, { replace: true })
   }
 
-  const title = activeConversation?.title || '新对话'
+  const title = displayTitle(activeConversation?.title)
   const hasMessages = Boolean(activeMessages && activeMessages.length > 0)
 
   const presence: ChatPresence = useMemo(() => {
@@ -550,7 +551,7 @@ export default function ChatPage() {
             type="button"
             className="jump-bottom"
             onClick={() => scrollToBottom(true)}
-            aria-label="回到底部"
+            aria-label={t.scrollBottom}
           >
             <DownOutlined />
           </button>

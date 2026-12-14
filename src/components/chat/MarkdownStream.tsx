@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm'
 import { Highlight, themes } from 'prism-react-renderer'
 import { App, Modal } from 'antd'
 import { CheckOutlined, CopyOutlined, EyeOutlined } from '@ant-design/icons'
+import { useI18n } from '@/i18n/useI18n'
 import { normalizeLanguage } from '@/utils/codeHighlight'
 import { withCitationMarkers } from '@/utils/citations'
 import { splitMarkdownBlocks } from '@/utils/markdown'
@@ -37,6 +38,7 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   const preRef = useRef<HTMLPreElement>(null)
   const { message } = App.useApp()
   const [copied, setCopied] = useState(false)
+  const { t } = useI18n()
   const [previewHtml, setPreviewHtml] = useState<string | null>(null)
   const language = extractLanguage(children)
   const isHtml = /^(html?|xhtml)$/i.test(language)
@@ -49,10 +51,10 @@ function CodeBlock({ children }: { children?: ReactNode }) {
     try {
       await navigator.clipboard.writeText(text)
       setCopied(true)
-      message.success('已复制代码')
+      message.success(t.copiedCode)
       window.setTimeout(() => setCopied(false), 1500)
     } catch {
-      message.error('复制失败，请手动选择复制')
+      message.error(t.copyFailed)
     }
   }
 
@@ -69,12 +71,12 @@ function CodeBlock({ children }: { children?: ReactNode }) {
             {isHtml && (
               <button type="button" className="md-code-copy" onClick={handlePreview}>
                 <EyeOutlined />
-                <span>预览</span>
+                <span>{t.preview}</span>
               </button>
             )}
             <button type="button" className="md-code-copy" onClick={handleCopy}>
               {copied ? <CheckOutlined /> : <CopyOutlined />}
-              <span>{copied ? '已复制' : '复制'}</span>
+              <span>{copied ? t.copied : t.copy}</span>
             </button>
           </div>
         </div>
@@ -106,16 +108,14 @@ function CodeBlock({ children }: { children?: ReactNode }) {
         onCancel={() => setPreviewHtml(null)}
         footer={null}
         width={980}
-        title="HTML 沙箱预览"
+        title={t.htmlPreview}
         className="html-preview-modal"
         destroyOnHidden
       >
-        <p className="html-preview-note">
-          代码在隔离的 <code>sandbox iframe</code> 中运行，无法读取本站登录态与数据。
-        </p>
+        <p className="html-preview-note">{t.htmlPreviewNote}</p>
         <iframe
           className="html-preview-frame"
-          title="HTML 预览"
+          title={t.htmlFrame}
           sandbox="allow-scripts allow-forms allow-modals allow-popups"
           referrerPolicy="no-referrer"
           srcDoc={previewHtml ?? ''}
@@ -131,6 +131,7 @@ const MARKDOWN_COMPONENTS: Components = {
   },
   a({ node, children, href, ...rest }) {
     void node
+    const { t } = useI18n()
     const onCite = useContext(CitationContext)
     const cite = /^#cite-(\d+)$/.exec(href || '')
     if (cite) {
@@ -139,7 +140,7 @@ const MARKDOWN_COMPONENTS: Components = {
         <button
           type="button"
           className="answer-citation"
-          aria-label={`引用资料 ${cite[1]}`}
+          aria-label={t.citeLabel(cite[1])}
           onClick={() => onCite(index)}
         >
           {cite[1]}
