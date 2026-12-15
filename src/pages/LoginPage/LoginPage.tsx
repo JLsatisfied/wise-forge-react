@@ -15,6 +15,7 @@ import { authApi } from '@/api/auth'
 import { getErrorMessage } from '@/api/http'
 import { paths } from '@/router/paths'
 import { useAuthStore } from '@/store/auth'
+import { trackLogin } from '@/utils/analytics'
 import { encryptField, loadPublicKey } from '@/utils/crypto'
 import { passwordRule, scorePassword } from '@/utils/password'
 import LanguageSwitch from '@/components/LanguageSwitch/LanguageSwitch'
@@ -180,6 +181,7 @@ export default function LoginPage() {
         refreshToken: data.refreshToken ?? null,
         freeLogin: Boolean(values.freeLogin)
       })
+      trackLogin()
       toast.success(t.loginSuccess)
       navigate(paths.chat, { replace: true })
     } catch (error) {
