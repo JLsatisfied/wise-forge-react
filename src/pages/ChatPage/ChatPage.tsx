@@ -12,7 +12,6 @@ import { useConversations } from '@/hooks/useConversations'
 import { useChatStream } from '@/hooks/useChatStream'
 import { useSpeech } from '@/hooks/useSpeech'
 import type { ChatContextItem, ChatMessage, Conversation } from '@/types'
-import { trackLogout } from '@/utils/analytics'
 import { uid } from '@/utils/id'
 import { setThemeActive } from '@/utils/theme'
 import Sidebar from '@/components/chat/Sidebar/Sidebar'
@@ -432,7 +431,6 @@ export default function ChatPage() {
     } catch {
       // 后端不可用时也允许本地退出
     }
-    trackLogout()
     useAuthStore.getState().clearSession()
     navigate(paths.login, { replace: true })
   }
