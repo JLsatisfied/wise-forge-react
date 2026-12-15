@@ -31,6 +31,8 @@ interface StartTurnParams {
   includeUserMessage: boolean
   /** 从这条已停止的回答接着写，不再新增一条消息 */
   resume?: ChatMessage
+  /** 编辑后重新生成时留在原位置，不滚到最新一条 */
+  keepPosition?: boolean
 }
 
 export default function ChatPage() {
@@ -79,9 +81,11 @@ export default function ChatPage() {
   const composerRef = useRef<ComposerHandle>(null)
   const stickToBottomRef = useRef(true)
   const busyRef = useRef(false)
-  /** 切换编辑版本时按住滚动位置，避免跟着新内容跳走 */
+  /** 切换版本或编辑重发时按住滚动位置，避免跟着新内容跳走 */
   const holdScrollRef = useRef(false)
-  const scrollAnchorRef = useRef<{ index: number; top: number } | null>(null)
+  /** 编辑重发后列表变短，不能据此重新打开「跟随底部」 */
+  const freezeFollowRef = useRef(false)
+  const scrollAnchorRef = useRef<{ messageId: string; top: number } | null>(null)
   const [focusTick, setFocusTick] = useState(0)
 
   const activeMessages = activeConversation?.messages
@@ -124,12 +128,17 @@ export default function ChatPage() {
     const element = scrollRef.current
     if (!anchor || !element) return
     scrollAnchorRef.current = null
-    const next = element.querySelectorAll<HTMLElement>('[data-message-id]')[anchor.index]
+    const next = element.querySelector<HTMLElement>(`[data-message-id="${anchor.messageId}"]`)
     if (next) {
       element.scrollTop += next.getBoundingClientRect().top - anchor.top
     }
     const nearBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 96
-    stickToBottomRef.current = nearBottom
+    if (freezeFollowRef.current) {
+      freezeFollowRef.current = false
+      stickToBottomRef.current = false
+    } else {
+      stickToBottomRef.current = nearBottom
+    }
     setShowJump(!nearBottom)
   }, [activeMessages])
 
@@ -164,7 +173,14 @@ export default function ChatPage() {
    * - 继续生成：沿用已停止的回答，新内容接在原文后面
    */
   const startTurn = useCallback(
-    async ({ conversation, baseMessages, userText, includeUserMessage, resume }: StartTurnParams) => {
+    async ({
+      conversation,
+      baseMessages,
+      userText,
+      includeUserMessage,
+      resume,
+      keepPosition
+    }: StartTurnParams) => {
       if (busyRef.current) return
       busyRef.current = true
 
@@ -196,9 +212,13 @@ export default function ChatPage() {
         setInput('')
       }
 
-      stickToBottomRef.current = true
-      setShowJump(false)
-      requestAnimationFrame(() => scrollToBottom())
+      if (keepPosition) {
+        stickToBottomRef.current = false
+      } else {
+        stickToBottomRef.current = true
+        setShowJump(false)
+        requestAnimationFrame(() => scrollToBottom())
+      }
 
       // 只把完整的历史回答带进上下文，停止 / 失败的半截回答不作为参考
       const context: ChatContextItem[] = baseMessages
@@ -273,14 +293,23 @@ export default function ChatPage() {
     (messageId: string, text: string) => {
       const conversation = activeConversation
       if (!conversation || busyRef.current) return
+      const scroller = scrollRef.current
+      const current = scroller?.querySelector<HTMLElement>(`[data-message-id="${messageId}"]`)
       const baseMessages = forkUser(conversation.id, messageId, text)
       if (!baseMessages) return
+      const edited = baseMessages[baseMessages.length - 1]
+      if (current && edited) {
+        scrollAnchorRef.current = { messageId: edited.id, top: current.getBoundingClientRect().top }
+        holdScrollRef.current = true
+        freezeFollowRef.current = true
+      }
 
       speech.stop()
       void startTurn({
         conversation,
         baseMessages,
-        includeUserMessage: false
+        includeUserMessage: false,
+        keepPosition: true
       })
     },
     [activeConversation, forkUser, speech, startTurn]
@@ -292,9 +321,8 @@ export default function ChatPage() {
       if (!conversation || busyRef.current) return
       const scroller = scrollRef.current
       const current = scroller?.querySelector<HTMLElement>(`[data-message-id="${messageId}"]`)
-      const index = conversation.messages.findIndex((item) => item.id === messageId)
-      if (scroller && current && index >= 0) {
-        scrollAnchorRef.current = { index, top: current.getBoundingClientRect().top }
+      if (scroller && current) {
+        scrollAnchorRef.current = { messageId, top: current.getBoundingClientRect().top }
         holdScrollRef.current = true
       }
       speech.stop()

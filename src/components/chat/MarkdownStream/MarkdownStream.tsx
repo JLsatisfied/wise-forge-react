@@ -3,19 +3,26 @@ import { createContext, memo, useContext, useMemo, useRef, useState } from 'reac
 import type { ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import type { Components } from 'react-markdown'
+import type { PluggableList } from 'unified'
 import remarkGfm from 'remark-gfm'
+import remarkMath from 'remark-math'
+import rehypeKatex from 'rehype-katex'
+import 'katex/dist/katex.min.css'
 import { Highlight, themes } from 'prism-react-renderer'
 import { App, Modal } from 'antd'
 import { CheckOutlined, CopyOutlined, EyeOutlined } from '@ant-design/icons'
 import { useI18n } from '@/i18n/useI18n'
 import { normalizeLanguage } from '@/utils/codeHighlight'
 import { withCitationMarkers } from '@/utils/citations'
-import { splitMarkdownBlocks } from '@/utils/markdown'
+import { normalizeMathDelimiters, splitMarkdownBlocks } from '@/utils/markdown'
+import { mermaidSource } from '@/utils/mermaid'
+import MermaidDiagram from '../MermaidDiagram/MermaidDiagram'
 import type { SearchCitation, SearchSource } from '@/types'
 
 const CitationContext = createContext<(index: number) => void>(() => {})
 
-const REMARK_PLUGINS = [remarkGfm]
+const REMARK_PLUGINS: PluggableList = [remarkGfm, remarkMath]
+const REHYPE_PLUGINS: PluggableList = [[rehypeKatex, { strict: 'ignore', errorColor: 'currentColor' }]]
 
 function extractLanguage(children: ReactNode): string {
   if (!children || typeof children !== 'object' || !('props' in children)) return ''
@@ -172,9 +179,15 @@ const MARKDOWN_COMPONENTS: Components = {
  * 单个 Markdown 块。块内容一旦稳定（后面出现了新的空行分块），
  * 引用不变，memo 直接命中，不再重新解析。
  */
-const MarkdownBlock = memo(function MarkdownBlock({ text }: { text: string }) {
+const MarkdownBlock = memo(function MarkdownBlock({ text, live }: { text: string; live: boolean }) {
+  const diagram = live ? null : mermaidSource(text)
+  if (diagram) return <MermaidDiagram code={diagram} />
   return (
-    <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>
+    <ReactMarkdown
+      remarkPlugins={REMARK_PLUGINS}
+      rehypePlugins={REHYPE_PLUGINS}
+      components={MARKDOWN_COMPONENTS}
+    >
       {text}
     </ReactMarkdown>
   )
@@ -201,7 +214,7 @@ export default function MarkdownStream({
   onCite
 }: MarkdownStreamProps) {
   const display = useMemo(
-    () => withCitationMarkers(content, citations, sources),
+    () => normalizeMathDelimiters(withCitationMarkers(content, citations, sources)),
     [citations, content, sources]
   )
   const blocks = useMemo(() => splitMarkdownBlocks(display), [display])
@@ -210,7 +223,7 @@ export default function MarkdownStream({
     <CitationContext.Provider value={onCite || (() => {})}>
       <div className={streaming ? 'md-body md-streaming' : 'md-body'}>
         {blocks.map((block, index) => (
-          <MarkdownBlock key={index} text={block} />
+          <MarkdownBlock key={index} text={block} live={streaming && index === blocks.length - 1} />
         ))}
       </div>
     </CitationContext.Provider>

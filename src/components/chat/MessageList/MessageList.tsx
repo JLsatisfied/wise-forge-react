@@ -24,6 +24,21 @@ const INITIAL_MESSAGES = 4
 const INITIAL_CHARS = 4000
 const BATCH_MESSAGES = 6
 
+interface ListFrame {
+  id: string | null | undefined
+  count: number
+  ids: string[]
+}
+
+function messageIds(messages: ChatMessage[]): string[] {
+  return messages.map((message) => message.id)
+}
+
+/** 新消息接在原列表末尾，而不是切换版本或截断后换了一段 */
+function isAppend(prev: string[], next: string[]): boolean {
+  return next.length > prev.length && prev.every((id, index) => next[index] === id)
+}
+
 /** 先渲染末尾一小段，避免长对话在一次点击里解析完全部 Markdown */
 function tailCount(messages: ChatMessage[]): number {
   let chars = 0
@@ -55,16 +70,35 @@ export default function MessageList({
 }: MessageListProps) {
   const listRef = useRef<HTMLDivElement>(null)
   const pinBottomRef = useRef(true)
-  const [frame, setFrame] = useState({ id: conversationId, count: tailCount(messages) })
+  const laidOutIdsRef = useRef<string[]>([])
+  const ids = messageIds(messages)
+  const [frame, setFrame] = useState<ListFrame>({
+    id: conversationId,
+    count: tailCount(messages),
+    ids
+  })
 
   if (frame.id !== conversationId) {
     pinBottomRef.current = true
-    setFrame({ id: conversationId, count: tailCount(messages) })
+    setFrame({ id: conversationId, count: tailCount(messages), ids })
+  } else if (isAppend(frame.ids, ids)) {
+    // 窗口按末尾截取。追加时如果不加长，长回答会先被卸掉，滚动条就停在顶部
+    setFrame({
+      id: conversationId,
+      count: Math.min(ids.length, frame.count + (ids.length - frame.ids.length)),
+      ids
+    })
+  } else if (
+    frame.ids.length !== ids.length ||
+    frame.ids.some((id, index) => id !== ids[index])
+  ) {
+    setFrame({ id: conversationId, count: frame.count, ids })
   }
 
+  const idKey = ids.join('\0')
   const visibleCount = frame.id === conversationId ? frame.count : tailCount(messages)
   if (revealAll && frame.id === conversationId && visibleCount < messages.length) {
-    setFrame({ id: conversationId, count: messages.length })
+    setFrame({ id: conversationId, count: messages.length, ids })
   }
   const start = Math.max(0, messages.length - visibleCount)
   const visible = messages.slice(start)
@@ -75,7 +109,7 @@ export default function MessageList({
     const timer = window.requestAnimationFrame(() => {
       setFrame((current) => {
         if (current.id !== conversationId) return current
-        return { id: current.id, count: Math.min(messages.length, current.count + BATCH_MESSAGES) }
+        return { ...current, count: Math.min(messages.length, current.count + BATCH_MESSAGES) }
       })
     })
     return () => window.cancelAnimationFrame(timer)
@@ -83,10 +117,13 @@ export default function MessageList({
 
   useLayoutEffect(() => {
     const scroller = listRef.current?.closest('.chat-scroll')
-    if (!(scroller instanceof HTMLElement) || !pinBottomRef.current) return
-    scroller.scrollTop = scroller.scrollHeight
+    const nextIds = messageIds(messages)
+    const appended = isAppend(laidOutIdsRef.current, nextIds)
+    laidOutIdsRef.current = nextIds
+    const follow = pinBottomRef.current || appended
+    if (scroller instanceof HTMLElement && follow) scroller.scrollTop = scroller.scrollHeight
     if (visibleCount >= messages.length) pinBottomRef.current = false
-  }, [conversationId, messages.length, visibleCount])
+  }, [conversationId, idKey, visibleCount])
 
   return (
     <div className="message-list" ref={listRef}>
