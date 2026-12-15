@@ -4,7 +4,7 @@ import { Navigate, Outlet } from 'react-router-dom'
 import { paths } from '@/router/paths'
 import { authApi } from '@/api/auth'
 import { useAuthStore } from '@/store/auth'
-import ChatSkeleton from '@/components/chat/ChatSkeleton'
+import ChatSkeleton from '@/components/chat/ChatSkeleton/ChatSkeleton'
 
 interface RequireAuthProps {
   children?: ReactNode

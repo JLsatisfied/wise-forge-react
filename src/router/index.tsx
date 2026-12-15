@@ -1,17 +1,17 @@
 import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom'
 import { Spin } from 'antd'
-import BrandMark from '@/components/BrandMark'
-import ChatSkeleton from '@/components/chat/ChatSkeleton'
+import BrandMark from '@/components/BrandMark/BrandMark'
+import ChatSkeleton from '@/components/chat/ChatSkeleton/ChatSkeleton'
 import RequireAuth from '@/components/RequireAuth'
 import { useAuthStore } from '@/store/auth'
 import { useI18n } from '@/i18n/useI18n'
 import { paths } from '@/router/paths'
 
-const LoginPage = lazy(() => import('@/pages/LoginPage'))
-const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage'))
-const ChatPage = lazy(() => import('@/pages/ChatPage'))
-const SharePage = lazy(() => import('@/pages/SharePage'))
+const LoginPage = lazy(() => import('@/pages/LoginPage/LoginPage'))
+const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage/ResetPasswordPage'))
+const ChatPage = lazy(() => import('@/pages/ChatPage/ChatPage'))
+const SharePage = lazy(() => import('@/pages/SharePage/SharePage'))
 
 /**
  * createBrowserRouter 的路由表。新增页面只改这里。

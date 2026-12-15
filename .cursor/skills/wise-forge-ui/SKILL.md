@@ -2,7 +2,7 @@
 name: wise-forge-ui
 description: >-
   约束未来智匠 wise-forge-react 的文案、Ant Design、CSS 变量和昼夜主题。
-  在添加界面文字、样式、表单、提示或主题行为时使用（src/i18n、src/styles、antd）。
+  在添加界面文字、样式、表单、提示或主题行为时使用（src/i18n、src/style、组件或页面目录下的 css、antd）。
 ---
 
 # wise-forge-react 界面约定
@@ -38,7 +38,27 @@ toast.success(t.loginSuccess)
 
 ## 样式
 
-`src/styles/base.css` 在 `main.tsx` 全局引入，定义 `--wf-*`。页面样式由该页面第一行引入，例如登录页 `import '@/styles/auth.css'`。对话骨架在路由 fallback 里独立出现，所以 `ChatSkeleton.tsx` 自己引入 `chat-skeleton.css`。
+全局样式只放 `src/style/`。`main.tsx` 引入 `base.css`，里面是 `--wf-*`、重置、滚动条、启动页和主题过渡。
+
+组件和页面的样式与 tsx 同级，由该文件第一行引入：
+
+```
+Button/
+├── Button.tsx
+├── Button.css
+```
+
+```tsx
+import './Button.css'
+```
+
+class 跟拥有这块界面的组件或页面走，不要再按区域集中到公共目录。
+
+两个页面共用同一套样式时，文件跟主要页面放，另一个页面引入它。重置密码页引入 `../LoginPage/LoginPage.css`，不要复制一份。
+
+别的页面复用某个组件的 class 时，引入那个组件的 css。分享页的消息气泡引入 `MessageItem.css` 和 `MessageList.css`。
+
+对话骨架在路由 fallback 里独立出现，所以 `ChatSkeleton` 自己引入同目录的 `ChatSkeleton.css`。
 
 自定义颜色只用变量：
 

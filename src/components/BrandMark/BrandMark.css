@@ -1,0 +1,16 @@
+/* ========== 品牌标识 ========== */
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 30%;
+  background: linear-gradient(135deg, #6d86ff 0%, #4f6ef7 45%, #7a5cff 100%);
+  color: #fff;
+  user-select: none;
+  box-shadow: 0 6px 18px rgba(79, 110, 247, 0.32);
+}
+
+.brand-mark svg {
+  display: block;
+}

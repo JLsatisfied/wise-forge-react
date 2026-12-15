@@ -1,0 +1,89 @@
+.share-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.share-note,
+.share-actions > span,
+.share-empty {
+  margin: 0;
+  color: var(--wf-text-3);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.share-preview {
+  max-height: 220px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--wf-border);
+  border-radius: 12px;
+  background: var(--wf-sidebar);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.share-line span {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--wf-text-3);
+  font-size: 12px;
+}
+
+.share-line p {
+  margin: 0;
+  color: var(--wf-text);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.share-line.is-user p {
+  color: var(--wf-text-2);
+}
+
+.share-link-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--wf-border);
+  border-radius: 10px;
+  background: var(--wf-surface);
+  color: var(--wf-text-3);
+}
+
+.share-link-row input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--wf-text);
+  font-size: 13px;
+}
+
+.share-link-row button {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--wf-primary-soft);
+  color: var(--wf-primary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.share-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.share-actions .ant-btn-primary {
+  color: #fff;
+}

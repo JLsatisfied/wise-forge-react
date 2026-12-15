@@ -1,0 +1,261 @@
+.md-body .answer-citation {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  margin: 0 1px 0 3px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--wf-primary-soft);
+  color: var(--wf-primary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: 1px;
+  cursor: pointer;
+}
+
+.md-body .answer-citation:hover {
+  background: var(--wf-primary);
+  color: #fff;
+}
+
+/* ========== Markdown ========== */
+.md-body {
+  font-size: 14.8px;
+  line-height: 1.8;
+  color: var(--wf-text);
+  word-break: break-word;
+}
+
+.md-body > *:first-child {
+  margin-top: 0;
+}
+
+.md-body > *:last-child {
+  margin-bottom: 0;
+}
+
+.md-body p {
+  margin: 0 0 12px;
+}
+
+.md-body h1,
+.md-body h2,
+.md-body h3,
+.md-body h4 {
+  margin: 22px 0 10px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+.md-body h1 {
+  font-size: 1.4em;
+}
+
+.md-body h2 {
+  font-size: 1.25em;
+}
+
+.md-body h3 {
+  font-size: 1.12em;
+}
+
+.md-body h4 {
+  font-size: 1em;
+}
+
+.md-body ul,
+.md-body ol {
+  margin: 0 0 12px;
+  padding-left: 1.4em;
+}
+
+.md-body li {
+  margin: 4px 0;
+}
+
+.md-body li > p {
+  margin: 0;
+}
+
+.md-body blockquote {
+  margin: 0 0 12px;
+  padding: 8px 14px;
+  border-left: 3px solid rgba(79, 110, 247, 0.4);
+  border-radius: 0 8px 8px 0;
+  background: var(--wf-sidebar);
+  color: var(--wf-text-2);
+}
+
+.md-body hr {
+  border: none;
+  border-top: 1px solid var(--wf-border);
+  margin: 18px 0;
+}
+
+.md-body a {
+  color: var(--wf-primary);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(79, 110, 247, 0.3);
+}
+
+.md-body a:hover {
+  border-bottom-color: var(--wf-primary);
+}
+
+.md-body strong {
+  font-weight: 600;
+}
+
+.md-body code {
+  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono',
+    monospace;
+}
+
+.md-body :not(pre) > code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--wf-primary-soft);
+  color: var(--wf-primary);
+  font-size: 0.88em;
+}
+
+.md-body pre {
+  margin: 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.md-body pre code {
+  padding: 0;
+  background: transparent;
+  color: #e8eaf6;
+  font-size: inherit;
+}
+
+/* prism-react-renderer 逐行渲染时保留空行高度 */
+.md-code-highlight {
+  white-space: pre;
+}
+
+.md-code-highlight > div {
+  min-height: 1.65em;
+}
+
+.md-table-wrap {
+  margin: 0 0 14px;
+  border: 1px solid var(--wf-border);
+  border-radius: 10px;
+  overflow-x: auto;
+}
+
+.md-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.md-body th,
+.md-body td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--wf-border);
+  text-align: left;
+}
+
+.md-body th {
+  background: var(--wf-sidebar);
+  font-weight: 600;
+}
+
+.md-body tr:last-child td {
+  border-bottom: none;
+}
+
+.md-body img {
+  max-width: 100%;
+  border-radius: 10px;
+}
+
+.md-body input[type='checkbox'] {
+  margin-right: 6px;
+  accent-color: var(--wf-primary);
+}
+
+.md-code {
+  margin: 12px 0 14px;
+  border: 1px solid #2a2e42;
+  border-radius: 12px;
+  background: #1d2030;
+  overflow: hidden;
+}
+
+.md-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 12px;
+  background: #222538;
+  color: #8f95b2;
+  font-size: 11.5px;
+}
+
+.md-code-lang {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.md-code-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.md-code-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #aab0c8;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.md-code-copy:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* HTML 沙箱预览 */
+.html-preview-modal .ant-modal-content {
+  padding: 20px;
+  border-radius: 16px;
+}
+
+.html-preview-note {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--wf-text-3);
+}
+
+.html-preview-note code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--wf-primary-soft);
+  color: var(--wf-primary);
+}
+
+.html-preview-frame {
+  width: 100%;
+  height: min(68vh, 620px);
+  border: 1px solid var(--wf-border);
+  border-radius: 12px;
+  background: var(--wf-surface);
+}

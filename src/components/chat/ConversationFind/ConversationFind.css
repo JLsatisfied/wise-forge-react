@@ -1,0 +1,86 @@
+.conv-find {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 892px;
+  margin: 0 auto;
+  padding: 10px 32px 0;
+}
+
+.conv-find-icon {
+  flex: none;
+  color: var(--wf-text-3);
+  font-size: 13px;
+}
+
+.conv-find input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--wf-border);
+  border-radius: 8px;
+  background: var(--wf-surface);
+  color: var(--wf-text);
+  font-size: 13px;
+  outline: none;
+}
+
+.conv-find input:focus {
+  border-color: rgba(79, 110, 247, 0.55);
+}
+
+.conv-find-count {
+  flex: none;
+  min-width: 52px;
+  color: var(--wf-text-3);
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.conv-find-btn {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--wf-text-2);
+  cursor: pointer;
+}
+
+.conv-find-btn:hover:not(:disabled) {
+  background: rgba(31, 35, 51, 0.06);
+  color: var(--wf-text);
+}
+
+.conv-find-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+::highlight(wf-find) {
+  background-color: #ffe08a;
+  color: #1f2333;
+}
+
+::highlight(wf-find-current) {
+  background-color: #f59e0b;
+  color: #1f2333;
+}
+
+@media (max-width: 920px) {
+  .conv-find {
+    padding: 8px 16px 0;
+  }
+}
+
+html[data-theme='dark'] .conv-find-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}

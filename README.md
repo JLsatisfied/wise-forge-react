@@ -39,16 +39,17 @@
 src/
 ├── api/            # axios 实例、token 刷新、auth / chat(SSE) 接口
 ├── components/
-│   ├── chat/       # 侧栏、消息、Markdown 增量渲染、输入框、欢迎页
-│   ├── BrandMark.tsx
+│   ├── chat/       # 侧栏、消息、Markdown、输入框、欢迎页（组件与样式同目录）
+│   ├── BrandMark/
+│   ├── LanguageSwitch/
 │   └── RequireAuth.tsx
 ├── hooks/
 │   ├── useConversations.ts   # 对话历史（localStorage，按用户隔离）
 │   ├── useChatStream.ts      # SSE 消费、节流刷新、停止生成
 │   └── useSpeech.ts          # TTS 流式 PCM + Web Audio 边收边播
-├── pages/          # LoginPage / ChatPage
+├── pages/          # 每个页面一个目录，tsx 与页面样式同级
 ├── store/          # zustand 登录态（persist）
-├── styles/         # 全局样式
+├── style/          # 全局样式（变量、重置、主题过渡）
 ├── types/
 └── utils/          # RSA、Markdown 分块、朗读文本清洗、存储、ID
 ```

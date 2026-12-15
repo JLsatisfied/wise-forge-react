@@ -2,7 +2,7 @@
 name: wise-forge-frontend
 description: >-
   约束未来智匠 wise-forge-react 的目录、TypeScript 和路由写法。
-  在新增或修改页面、组件、hooks、路由、类型时使用（src/pages、src/router、src/components）。
+  在新增或修改页面、组件、hooks、路由、类型或样式文件位置时使用（src/pages、src/router、src/components、src/style）。
 ---
 
 # wise-forge-react 结构约定
@@ -15,17 +15,29 @@ description: >-
 
 | 改动 | 位置 |
 | --- | --- |
-| 页面 | `src/pages/<Name>Page.tsx`，默认导出 |
-| 对话相关组件 | `src/components/chat/<Name>.tsx` |
-| 跨页面组件 | `src/components/<Name>.tsx` |
+| 页面 | `src/pages/<Name>Page/<Name>Page.tsx`，默认导出。样式是同目录 `<Name>Page.css` |
+| 对话相关组件 | `src/components/chat/<Name>/<Name>.tsx`，样式同目录 `<Name>.css` |
+| 跨页面组件 | `src/components/<Name>/<Name>.tsx`。没有样式的可以保持单文件，例如 `RequireAuth.tsx` |
 | 接口 | `src/api/<domain>.ts`，对象导出（`authApi`、`shareApi`） |
 | 有状态流程 | `src/hooks/use<Name>.ts` |
 | 无界面纯函数 | `src/utils/<name>.ts` |
 | 跨模块领域类型 | `src/types/index.ts` |
 | 只被一个接口文件使用的请求/响应类型 | 留在该 `src/api` 文件里 |
-| 样式 | `src/styles/<area>.css`，由用到它的页面顶部引入 |
+| 全局样式 | `src/style/`，只放变量、重置和全站规则 |
 
-路径别名只有 `@/` → `src/`。跨目录用 `@/`，同一目录用相对路径（`./http`、`./copy`）。
+有样式的页面和组件放进同名目录，tsx 与 css 同级，由 tsx 第一行引入：
+
+```
+Button/
+├── Button.tsx
+├── Button.css
+```
+
+```tsx
+import './Button.css'
+```
+
+路径别名只有 `@/` → `src/`。跨目录用 `@/`，同一目录用相对路径（`./http`、`./copy`、`./Button.css`）。
 
 页面和路由级组件用 `export default function`。hooks、utils、api、store 用具名导出。组件 props 用文件内 `interface`，不要用 `React.FC`。
 
@@ -35,7 +47,7 @@ description: >-
 
 新增页面只改 `src/router/index.tsx`：
 
-- `lazy(() => import('@/pages/...'))`，外包在现有 `Suspense` 里
+- `lazy(() => import('@/pages/<Name>Page/<Name>Page'))`，外包在现有 `Suspense` 里
 - 需要登录的页面作为 `paths.chat` 的子路由。父级已是 `RequireAuth`，子路由自动继承
 - 已登录不可进入的页面挂在 `GuestOnly` 下（目前只有登录页）
 - 公开页（重置密码、分享）与登录守卫平级
