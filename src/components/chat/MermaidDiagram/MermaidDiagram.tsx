@@ -1,6 +1,7 @@
 import './MermaidDiagram.css'
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { useI18n } from '@/i18n/useI18n'
+import { normalizeMermaid } from '@/utils/mermaid'
 import { getThemeSnapshot, subscribeTheme } from '@/utils/theme'
 
 interface MermaidDiagramProps {
@@ -38,7 +39,7 @@ export default function MermaidDiagram({ code }: MermaidDiagramProps) {
         theme: theme === 'dark' ? 'dark' : 'default',
         fontFamily: getComputedStyle(host).fontFamily
       })
-      const { svg } = await mermaid.render(`mermaid-${reactId}-${Date.now()}`, code)
+      const { svg } = await mermaid.render(`mermaid-${reactId}-${Date.now()}`, normalizeMermaid(code))
       if (cancelled) return
       mountSvg(host, svg)
     }
