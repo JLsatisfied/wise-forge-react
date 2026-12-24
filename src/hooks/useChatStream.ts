@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import { DEFAULT_MODEL, streamChat } from '@/api/chat'
+import { ChatStreamError, DEFAULT_MODEL, streamChat } from '@/api/chat'
 import { strings } from '@/i18n/copy'
 import { getErrorMessage } from '@/api/http'
 import type { ChatContextItem, MessageStatus, SearchCitation, SearchSource } from '@/types'
@@ -43,11 +43,6 @@ function separateThinkTags(raw: string) {
   return { content, reasoning }
 }
 
-export interface StreamTarget {
-  conversationId: string
-  messageId: string
-}
-
 interface SendParams {
   conversationId: string
   messageId: string
@@ -85,19 +80,34 @@ interface SendHandlers {
 }
 
 export function useChatStream() {
-  const [activeTarget, setActiveTarget] = useState<StreamTarget | null>(null)
-  const abortRef = useRef<AbortController | null>(null)
+  const [streamingIds, setStreamingIds] = useState<string[]>([])
+  const controllersRef = useRef(new Map<string, AbortController>())
 
-  const stop = useCallback(() => {
-    abortRef.current?.abort()
+  const markStreaming = (conversationId: string, streaming: boolean) => {
+    setStreamingIds((current) => {
+      const has = current.includes(conversationId)
+      if (streaming === has) return current
+      return streaming
+        ? current.concat(conversationId)
+        : current.filter((id) => id !== conversationId)
+    })
+  }
+
+  /** 传入会话 id 只停这一段；不传则停掉当前所有生成 */
+  const stop = useCallback((conversationId?: string) => {
+    if (conversationId) {
+      controllersRef.current.get(conversationId)?.abort()
+      return
+    }
+    for (const controller of controllersRef.current.values()) controller.abort()
   }, [])
 
   const send = useCallback(async (params: SendParams, handlers: SendHandlers) => {
-    if (abortRef.current) return
+    if (controllersRef.current.has(params.conversationId)) return
 
     const controller = new AbortController()
-    abortRef.current = controller
-    setActiveTarget({ conversationId: params.conversationId, messageId: params.messageId })
+    controllersRef.current.set(params.conversationId, controller)
+    markStreaming(params.conversationId, true)
 
     let content = params.seedContent ?? ''
     let reasoning = params.seedReasoning ?? ''
@@ -199,7 +209,10 @@ export function useChatStream() {
       }
     } catch (error) {
       flush()
-      if (controller.signal.aborted) {
+      const shown = visible()
+      const partial = Boolean(shown.content.trim() || shown.reasoning.trim())
+      // 断网时上游已经停了，但半截回答还在。标成已停止，保存后才能继续生成。
+      if (controller.signal.aborted || (partial && !(error instanceof ChatStreamError))) {
         handlers.onFinish(params.conversationId, params.messageId, 'stopped')
       } else {
         handlers.onFinish(
@@ -211,14 +224,15 @@ export function useChatStream() {
       }
     } finally {
       if (timer !== null) window.clearTimeout(timer)
-      if (abortRef.current === controller) abortRef.current = null
-      setActiveTarget(null)
+      if (controllersRef.current.get(params.conversationId) === controller) {
+        controllersRef.current.delete(params.conversationId)
+        markStreaming(params.conversationId, false)
+      }
     }
   }, [])
 
   return {
-    isStreaming: activeTarget !== null,
-    activeTarget,
+    streamingIds,
     send,
     stop
   }

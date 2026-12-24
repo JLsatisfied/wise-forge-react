@@ -183,7 +183,7 @@ function AssistantMessage({
 
         {hasContent && !streaming && (
           <div className="msg-actions">
-            {canContinue && message.status === 'stopped' && (
+            {canContinue && (message.status === 'stopped' || message.status === 'error') && (
               <button
                 type="button"
                 className="msg-action-chip"

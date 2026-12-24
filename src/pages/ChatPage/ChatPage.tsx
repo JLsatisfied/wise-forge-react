@@ -60,10 +60,11 @@ export default function ChatPage() {
     setConversationTitle
   } = useConversations(userId)
 
-  const { isStreaming, send, stop } = useChatStream()
+  const { streamingIds, send, stop } = useChatStream()
   const speech = useSpeech()
 
-  const [input, setInput] = useState('')
+  const [input, setInputState] = useState('')
+  const draftsRef = useRef(new Map<string, string>())
   const [thinking, setThinking] = useState(
     () => localStorage.getItem(THINKING_STORAGE_KEY) === '1'
   )
@@ -80,7 +81,7 @@ export default function ChatPage() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const composerRef = useRef<ComposerHandle>(null)
   const stickToBottomRef = useRef(true)
-  const busyRef = useRef(false)
+  const busyIdsRef = useRef(new Set<string>())
   /** 切换版本或编辑重发时按住滚动位置，避免跟着新内容跳走 */
   const holdScrollRef = useRef(false)
   /** 编辑重发后列表变短，不能据此重新打开「跟随底部」 */
@@ -89,7 +90,18 @@ export default function ChatPage() {
   const [focusTick, setFocusTick] = useState(0)
 
   const activeMessages = activeConversation?.messages
-  const busy = isStreaming
+  const busy = Boolean(activeId && streamingIds.includes(activeId))
+  const draftKey = activeId ?? ''
+
+  const writeDraft = useCallback((key: string, value: string) => {
+    if (value) draftsRef.current.set(key, value)
+    else draftsRef.current.delete(key)
+    if (key === (activeId ?? '')) setInputState(value)
+  }, [activeId])
+
+  const setInput = useCallback((value: string) => {
+    writeDraft(draftKey, value)
+  }, [draftKey, writeDraft])
 
   const scrollToBottom = useCallback((smooth = false) => {
     const element = scrollRef.current
@@ -99,8 +111,9 @@ export default function ChatPage() {
     element.scrollTo({ top: element.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
   }, [])
 
-  // 切换到另一段对话时回到最底部，并收起查找
+  // 切换到另一段对话时回到最底部，并收起查找。输入框只显示这一段自己的草稿
   useEffect(() => {
+    setInputState(draftsRef.current.get(activeId ?? '') ?? '')
     stickToBottomRef.current = true
     setShowJump(false)
     setFindOpen(false)
@@ -181,8 +194,8 @@ export default function ChatPage() {
       resume,
       keepPosition
     }: StartTurnParams) => {
-      if (busyRef.current) return
-      busyRef.current = true
+      if (busyIdsRef.current.has(conversation.id)) return
+      busyIdsRef.current.add(conversation.id)
 
       const now = Date.now()
       const assistantMessage: ChatMessage = resume ?? {
@@ -209,7 +222,7 @@ export default function ChatPage() {
         }
         appended.push(assistantMessage)
         appendMessages(conversation.id, appended)
-        setInput('')
+        writeDraft(conversation.id, '')
       }
 
       if (keepPosition) {
@@ -265,16 +278,16 @@ export default function ChatPage() {
           }
         )
       } finally {
-        busyRef.current = false
+        busyIdsRef.current.delete(conversation.id)
       }
     },
-    [appendMessages, patchMessage, scrollToBottom, send, setConversationTitle, thinking, webSearch]
+    [appendMessages, patchMessage, scrollToBottom, send, setConversationTitle, thinking, webSearch, writeDraft]
   )
 
   const handleSend = useCallback(
     (rawText?: string) => {
       const text = (rawText ?? input).trim()
-      if (!text || busyRef.current) return
+      if (!text) return
 
       let conversation = activeConversation
       if (!conversation) conversation = createConversation()
@@ -292,7 +305,7 @@ export default function ChatPage() {
   const handleEditMessage = useCallback(
     (messageId: string, text: string) => {
       const conversation = activeConversation
-      if (!conversation || busyRef.current) return
+      if (!conversation || busyIdsRef.current.has(conversation.id)) return
       const scroller = scrollRef.current
       const current = scroller?.querySelector<HTMLElement>(`[data-message-id="${messageId}"]`)
       const baseMessages = forkUser(conversation.id, messageId, text)
@@ -318,7 +331,7 @@ export default function ChatPage() {
   const handleSwitchVersion = useCallback(
     (messageId: string, delta: -1 | 1) => {
       const conversation = activeConversation
-      if (!conversation || busyRef.current) return
+      if (!conversation || busyIdsRef.current.has(conversation.id)) return
       const scroller = scrollRef.current
       const current = scroller?.querySelector<HTMLElement>(`[data-message-id="${messageId}"]`)
       if (scroller && current) {
@@ -339,12 +352,13 @@ export default function ChatPage() {
   const handleContinue = useCallback(
     (messageId: string) => {
       const conversation = activeConversation
-      if (!conversation || busyRef.current) return
+      if (!conversation || busyIdsRef.current.has(conversation.id)) return
       const messages = conversation.messages
       const index = messages.findIndex((item) => item.id === messageId)
       const target = index >= 0 ? messages[index] : undefined
       if (!target || index !== messages.length - 1) return
-      if (target.role !== 'assistant' || target.status !== 'stopped' || !target.content.trim()) return
+      if (target.role !== 'assistant' || !target.content.trim()) return
+      if (target.status !== 'stopped' && target.status !== 'error') return
 
       speech.stop()
       void startTurn({
@@ -360,7 +374,7 @@ export default function ChatPage() {
   const handleRegenerate = useCallback(
     (messageId: string) => {
       const conversation = activeConversation
-      if (!conversation || busyRef.current) return
+      if (!conversation || busyIdsRef.current.has(conversation.id)) return
       const index = conversation.messages.findIndex(
         (item) => item.id === messageId && item.role === 'assistant'
       )
@@ -388,26 +402,30 @@ export default function ChatPage() {
   )
 
   const handleNewChat = () => {
-    if (isStreaming) stop()
     speech.stop()
-    createConversation()
-    setInput('')
+    const pendingKey = activeId ?? ''
+    const currentEmpty = !activeConversation || activeConversation.messages.length === 0
+    const pending = currentEmpty ? draftsRef.current.get(pendingKey) ?? '' : ''
+    const created = createConversation()
+    if (pending) {
+      draftsRef.current.delete(pendingKey)
+      draftsRef.current.set(created.id, pending)
+    }
     setSidebarOpen(false)
     scrollToBottom()
   }
 
   const handleSelect = (id: string) => {
-    if (isStreaming) stop()
     speech.stop()
     selectConversation(id)
     setSidebarOpen(false)
   }
 
   const handleDelete = async (id: string) => {
-    if (isStreaming && activeConversation?.id === id) stop()
+    stop(id)
     speech.stop()
-    const removed = await deleteConversation(id)
-    if (removed && id === activeId) setInput('')
+    draftsRef.current.delete(id)
+    await deleteConversation(id)
   }
 
   const handleThinkingChange = (checked: boolean) => {
@@ -423,7 +441,7 @@ export default function ChatPage() {
   }
 
   const handleLogout = async () => {
-    if (isStreaming) stop()
+    stop()
     speech.stop()
     const refreshToken = useAuthStore.getState().refreshToken
     try {
@@ -439,16 +457,16 @@ export default function ChatPage() {
   const hasMessages = Boolean(activeMessages && activeMessages.length > 0)
 
   const presence: ChatPresence = useMemo(() => {
-    if (!isStreaming) return 'idle'
+    if (!busy) return 'idle'
     const latest = activeMessages?.[activeMessages.length - 1]
     const started =
       latest?.role === 'assistant' &&
       (Boolean(latest.content.trim()) || Boolean(latest.reasoning?.trim()))
     return started ? 'generating' : 'connecting'
-  }, [activeMessages, isStreaming])
+  }, [activeMessages, busy])
 
   const handlePickSuggestion = (prompt: string) => {
-    if (busyRef.current) return
+    if (activeId && busyIdsRef.current.has(activeId)) return
     setInput(prompt)
     setFocusTick((tick) => tick + 1)
   }
@@ -589,8 +607,10 @@ export default function ChatPage() {
             value={input}
             onChange={setInput}
             onSend={() => handleSend()}
-            onStop={stop}
-            streaming={isStreaming}
+            onStop={() => {
+              if (activeId) stop(activeId)
+            }}
+            streaming={busy}
             thinking={thinking}
             onThinkingChange={handleThinkingChange}
             webSearch={webSearch}
