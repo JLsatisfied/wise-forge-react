@@ -13,6 +13,7 @@
   "dependencies": {
     "@ant-design/icons": "^5.6.1",
     "@ant-design/v5-patch-for-react-19": "^1.0.3",
+    "@tanstack/react-virtual": "^3.15.4",
     "antd": "^5.29.3",
     "axios": "^1.22.0",
     "katex": "^0.19.1",
@@ -26,6 +27,7 @@
     "rehype-katex": "^7.0.1",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
+    "svg-pan-zoom": "^3.6.2",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

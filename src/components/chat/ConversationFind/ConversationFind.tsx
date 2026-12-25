@@ -2,6 +2,7 @@ import './ConversationFind.css'
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { CloseOutlined, DownOutlined, SearchOutlined, UpOutlined } from '@ant-design/icons'
 import { useI18n } from '@/i18n/useI18n'
+import type { FindHit } from '@/utils/findHits'
 
 const FIND_ALL = 'wf-find'
 const FIND_CURRENT = 'wf-find-current'
@@ -16,12 +17,11 @@ function clearHighlights() {
   CSS.highlights.delete(FIND_CURRENT)
 }
 
-function paintHighlights(hits: Range[], index: number) {
+function paintHighlights(hits: Range[], current: Range | null) {
   clearHighlights()
   if (!canHighlight() || hits.length === 0) return
-  const rest = hits.filter((_, hitIndex) => hitIndex !== index)
+  const rest = hits.filter((hit) => hit !== current)
   if (rest.length > 0) CSS.highlights.set(FIND_ALL, new Highlight(...rest))
-  const current = hits[index]
   if (current) CSS.highlights.set(FIND_CURRENT, new Highlight(current))
 }
 
@@ -55,6 +55,12 @@ function collectHits(root: HTMLElement, query: string): Range[] {
   return hits
 }
 
+function hitsInMessage(root: HTMLElement, messageId: string, query: string): Range[] {
+  const message = root.querySelector<HTMLElement>(`[data-message-id="${messageId}"]`)
+  if (!message) return []
+  return collectHits(message, query)
+}
+
 function scrollHitIntoView(range: Range, scroller: HTMLElement) {
   const rect = range.getBoundingClientRect()
   if (rect.width === 0 && rect.height === 0) return
@@ -71,10 +77,10 @@ interface ConversationFindProps {
   index: number
   count: number
   revision: string
+  hit: FindHit | null
   scrollerRef: RefObject<HTMLDivElement | null>
   onQuery: (value: string) => void
   onStep: (delta: number) => void
-  onCount: (count: number) => void
   onClose: () => void
 }
 
@@ -83,10 +89,10 @@ export default function ConversationFind({
   index,
   count,
   revision,
+  hit,
   scrollerRef,
   onQuery,
   onStep,
-  onCount,
   onClose
 }: ConversationFindProps) {
   const { t } = useI18n()
@@ -100,18 +106,35 @@ export default function ConversationFind({
   useLayoutEffect(() => {
     const scroller = scrollerRef.current
     if (!scroller) return
-    const hits = collectHits(scroller, query)
-    const current = hits.length === 0 ? 0 : index % hits.length
-    onCount(hits.length)
-    paintHighlights(hits, current)
-    const key = `${query}:${current}`
-    const range = hits[current]
-    if (range && scrolledKey.current !== key) {
-      scrolledKey.current = key
-      scrollHitIntoView(range, scroller)
+    let cancelled = false
+    let frame = 0
+    let tries = 0
+
+    const paint = () => {
+      if (cancelled) return
+      const visible = collectHits(scroller, query)
+      const local = hit ? hitsInMessage(scroller, hit.messageId, query) : []
+      const current = local[hit?.occurrence ?? 0] ?? local[0] ?? null
+      paintHighlights(visible, current)
+      const key = `${query}:${hit?.messageId ?? ''}:${hit?.occurrence ?? 0}`
+      if (current && scrolledKey.current !== key) {
+        scrolledKey.current = key
+        scrollHitIntoView(current, scroller)
+      }
+      if (!current) scrolledKey.current = key
+      // 虚拟列表可能还没挂上目标消息，等它出现后再标出当前命中
+      if (hit && !current && tries < 12) {
+        tries += 1
+        frame = window.requestAnimationFrame(paint)
+      }
     }
-    if (!range) scrolledKey.current = key
-  }, [index, onCount, query, revision, scrollerRef])
+
+    paint()
+    return () => {
+      cancelled = true
+      window.cancelAnimationFrame(frame)
+    }
+  }, [hit, query, revision, scrollerRef])
 
   useLayoutEffect(() => clearHighlights, [])
 

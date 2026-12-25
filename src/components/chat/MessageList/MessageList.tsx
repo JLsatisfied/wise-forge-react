@@ -1,11 +1,21 @@
 import './MessageList.css'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  forwardRef,
+  useCallback,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject
+} from 'react'
+import { useVirtualizer } from '@tanstack/react-virtual'
 import type { ChatMessage, MessageVersion } from '@/types'
 import MessageItem from '../MessageItem/MessageItem'
 
 interface MessageListProps {
   conversationId?: string | null
   messages: ChatMessage[]
+  scrollerRef: RefObject<HTMLDivElement | null>
   userAvatar?: string
   userName?: string
   busy?: boolean
@@ -16,134 +26,195 @@ interface MessageListProps {
   onRegenerate: (messageId: string) => void
   onSpeak: (messageId: string, content: string) => void
   onContinue: (messageId: string) => void
-  /** 查找时一次渲染全部消息，才能定位到较早的内容 */
-  revealAll?: boolean
 }
 
-const INITIAL_MESSAGES = 4
-const INITIAL_CHARS = 4000
-const BATCH_MESSAGES = 6
-
-interface ListFrame {
-  id: string | null | undefined
-  count: number
-  ids: string[]
+export interface MessageListHandle {
+  scrollToEnd: (smooth?: boolean) => void
+  scrollToMessage: (messageId: string) => void
 }
 
-function messageIds(messages: ChatMessage[]): string[] {
-  return messages.map((message) => message.id)
+const MESSAGE_GAP = 30
+const SCROLL_END_THRESHOLD = 96
+
+function estimateMessageSize(message: ChatMessage | undefined): number {
+  if (!message) return 120
+  const chars = message.content.length + (message.reasoning?.length ?? 0)
+  const lines = Math.max(1, Math.ceil(chars / 42))
+  return 88 + lines * 26
 }
 
-/** 新消息接在原列表末尾，而不是切换版本或截断后换了一段 */
-function isAppend(prev: string[], next: string[]): boolean {
-  return next.length > prev.length && prev.every((id, index) => next[index] === id)
-}
-
-/** 先渲染末尾一小段，避免长对话在一次点击里解析完全部 Markdown */
-function tailCount(messages: ChatMessage[]): number {
-  let chars = 0
-  let count = 0
-  for (let index = messages.length - 1; index >= 0 && count < INITIAL_MESSAGES; index -= 1) {
-    const message = messages[index]
-    const size = message.content.length + (message.reasoning?.length ?? 0)
-    if (count > 0 && chars + size > INITIAL_CHARS) break
-    chars += size
-    count += 1
+function readThreadPadding(list: HTMLElement | null): { start: number; end: number } {
+  const column = list?.parentElement
+  if (!column) return { start: 36, end: 24 }
+  const style = getComputedStyle(column)
+  return {
+    start: Number.parseFloat(style.getPropertyValue('--chat-pad-top')) || 36,
+    end: Number.parseFloat(style.getPropertyValue('--chat-pad-bottom')) || 24
   }
-  return Math.max(count, messages.length === 0 ? 0 : 1)
 }
 
-export default function MessageList({
-  conversationId,
-  messages,
-  userAvatar,
-  userName,
-  busy,
-  speakingId,
-  versions,
-  onEdit,
-  onSwitchVersion,
-  onRegenerate,
-  onSpeak,
-  onContinue,
-  revealAll = false
-}: MessageListProps) {
+const MessageList = forwardRef<MessageListHandle, MessageListProps>(function MessageList(
+  {
+    conversationId,
+    messages,
+    scrollerRef,
+    userAvatar,
+    userName,
+    busy,
+    speakingId,
+    versions,
+    onEdit,
+    onSwitchVersion,
+    onRegenerate,
+    onSpeak,
+    onContinue
+  },
+  ref
+) {
   const listRef = useRef<HTMLDivElement>(null)
-  const pinBottomRef = useRef(true)
-  const laidOutIdsRef = useRef<string[]>([])
-  const ids = messageIds(messages)
-  const [frame, setFrame] = useState<ListFrame>({
-    id: conversationId,
-    count: tailCount(messages),
-    ids
-  })
-
-  if (frame.id !== conversationId) {
-    pinBottomRef.current = true
-    setFrame({ id: conversationId, count: tailCount(messages), ids })
-  } else if (isAppend(frame.ids, ids)) {
-    // 窗口按末尾截取。追加时如果不加长，长回答会先被卸掉，滚动条就停在顶部
-    setFrame({
-      id: conversationId,
-      count: Math.min(ids.length, frame.count + (ids.length - frame.ids.length)),
-      ids
-    })
-  } else if (
-    frame.ids.length !== ids.length ||
-    frame.ids.some((id, index) => id !== ids[index])
-  ) {
-    setFrame({ id: conversationId, count: frame.count, ids })
-  }
-
-  const idKey = ids.join('\0')
-  const visibleCount = frame.id === conversationId ? frame.count : tailCount(messages)
-  if (revealAll && frame.id === conversationId && visibleCount < messages.length) {
-    setFrame({ id: conversationId, count: messages.length, ids })
-  }
-  const start = Math.max(0, messages.length - visibleCount)
-  const visible = messages.slice(start)
+  const messagesRef = useRef(messages)
+  messagesRef.current = messages
+  const [padding, setPadding] = useState({ start: 36, end: 24 })
   const lastId = messages[messages.length - 1]?.id
 
-  useEffect(() => {
-    if (visibleCount >= messages.length) return
-    const timer = window.requestAnimationFrame(() => {
-      setFrame((current) => {
-        if (current.id !== conversationId) return current
-        return { ...current, count: Math.min(messages.length, current.count + BATCH_MESSAGES) }
-      })
-    })
-    return () => window.cancelAnimationFrame(timer)
-  }, [conversationId, messages.length, visibleCount])
+  const getItemKey = useCallback(
+    (index: number) => messages[index]?.id ?? index,
+    [messages]
+  )
+
+  const virtualizer = useVirtualizer({
+    count: messages.length,
+    getScrollElement: () => scrollerRef.current,
+    estimateSize: (index) => estimateMessageSize(messages[index]),
+    getItemKey,
+    anchorTo: 'end',
+    followOnAppend: true,
+    scrollEndThreshold: SCROLL_END_THRESHOLD,
+    overscan: 6,
+    gap: MESSAGE_GAP,
+    paddingStart: padding.start,
+    paddingEnd: padding.end
+  })
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      scrollToEnd(smooth = false) {
+        virtualizer.scrollToEnd({ behavior: smooth ? 'smooth' : 'auto' })
+      },
+      scrollToMessage(messageId: string) {
+        const index = messagesRef.current.findIndex((message) => message.id === messageId)
+        if (index < 0) return
+        virtualizer.scrollToIndex(index, { align: 'center' })
+      }
+    }),
+    [virtualizer]
+  )
 
   useLayoutEffect(() => {
-    const scroller = listRef.current?.closest('.chat-scroll')
-    const nextIds = messageIds(messages)
-    const appended = isAppend(laidOutIdsRef.current, nextIds)
-    laidOutIdsRef.current = nextIds
-    const follow = pinBottomRef.current || appended
-    if (scroller instanceof HTMLElement && follow) scroller.scrollTop = scroller.scrollHeight
-    if (visibleCount >= messages.length) pinBottomRef.current = false
-  }, [conversationId, idKey, visibleCount])
+    const list = listRef.current
+    const column = list?.parentElement
+    if (!list || !column) return
+    const update = () => setPadding(readThreadPadding(list))
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(column)
+    return () => observer.disconnect()
+  }, [conversationId])
+
+  // 打开或切到一段对话时停在最新一条。高度要等消息量完才会准，所以交给虚拟列表自己校正
+  useLayoutEffect(() => {
+    if (messagesRef.current.length === 0) return
+    virtualizer.scrollToEnd()
+  }, [conversationId, virtualizer])
+
+  // 图表撑开行高后，在绘制前改列表高度并停在底部，避免先闪出上一屏再跳回去
+  useLayoutEffect(() => {
+    const list = listRef.current
+    const scroller = scrollerRef.current
+    if (!list || !scroller) return
+    const pendingRows = new Set<HTMLElement>()
+    let pendingStick = false
+    let scheduled = false
+
+    const flushRowResize = () => {
+      scheduled = false
+      const rows = [...pendingRows]
+      pendingRows.clear()
+      const stick = pendingStick
+      pendingStick = false
+      if (!list.isConnected || !scroller.isConnected) return
+      for (const row of rows) {
+        if (!row.isConnected) continue
+        const index = Number(row.dataset.index)
+        if (!Number.isInteger(index)) continue
+        // measureElement 在已有缓存时不会重读 DOM，必须直接写入新高度
+        virtualizer.resizeItem(index, row.offsetHeight)
+      }
+      list.style.height = `${virtualizer.getTotalSize()}px`
+      for (const item of virtualizer.getVirtualItems()) {
+        const node = list.querySelector<HTMLElement>(`[data-index="${item.index}"]`)
+        if (node) node.style.transform = `translateY(${item.start}px)`
+      }
+      if (stick) scroller.scrollTop = scroller.scrollHeight
+    }
+
+    const onRowResize = (event: Event) => {
+      const target = event.target
+      if (!(target instanceof Element)) return
+      const row = target.closest('.message-virtual-row')
+      if (!(row instanceof HTMLElement)) return
+      const index = Number(row.dataset.index)
+      if (!Number.isInteger(index)) return
+      pendingStick =
+        pendingStick ||
+        scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < SCROLL_END_THRESHOLD
+      pendingRows.add(row)
+      // 图表在 layout 阶段通知行高。resizeItem 会 flushSync，必须等这次提交结束再量
+      if (scheduled) return
+      scheduled = true
+      queueMicrotask(flushRowResize)
+    }
+    list.addEventListener('wf-row-resize', onRowResize)
+    return () => list.removeEventListener('wf-row-resize', onRowResize)
+  }, [conversationId, scrollerRef, virtualizer])
 
   return (
-    <div className="message-list" ref={listRef}>
-      {visible.map((message) => (
-        <MessageItem
-          key={message.id}
-          message={message}
-          userAvatar={userAvatar}
-          userName={userName}
-          busy={busy}
-          speaking={speakingId === message.id}
-          version={versions?.[message.id]}
-          onEdit={onEdit}
-          onSwitchVersion={onSwitchVersion}
-          onRegenerate={onRegenerate}
-          onSpeak={onSpeak}
-          canContinue={message.id === lastId}
-          onContinue={onContinue}
-        />
-      ))}
+    <div
+      className="message-list is-virtual"
+      ref={listRef}
+      style={{ height: virtualizer.getTotalSize() }}
+    >
+      {virtualizer.getVirtualItems().map((item) => {
+        const message = messages[item.index]
+        if (!message) return null
+        return (
+          <div
+            key={item.key}
+            className="message-virtual-row"
+            data-index={item.index}
+            ref={virtualizer.measureElement}
+            style={{ transform: `translateY(${item.start}px)` }}
+          >
+            <MessageItem
+              message={message}
+              userAvatar={userAvatar}
+              userName={userName}
+              busy={busy}
+              speaking={speakingId === message.id}
+              version={versions?.[message.id]}
+              onEdit={onEdit}
+              onSwitchVersion={onSwitchVersion}
+              onRegenerate={onRegenerate}
+              onSpeak={onSpeak}
+              canContinue={message.id === lastId}
+              onContinue={onContinue}
+            />
+          </div>
+        )
+      })}
     </div>
   )
-}
+})
+
+export default MessageList

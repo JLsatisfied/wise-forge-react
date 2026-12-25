@@ -1,3 +1,8 @@
+html:has(.chat-page),
+html:has(.chat-page) body {
+  overflow: hidden;
+}
+
 .chat-page {
   height: 100%;
   display: flex;
@@ -33,16 +38,24 @@
   flex-direction: column;
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-gutter: stable;
 }
 
 .chat-column {
+  --chat-pad-top: 36px;
+  --chat-pad-bottom: 24px;
   width: 100%;
   max-width: 892px;
   margin: 0 auto;
   flex: 1;
-  padding: 36px 32px 24px;
+  padding: var(--chat-pad-top) 32px var(--chat-pad-bottom);
   display: flex;
   flex-direction: column;
+}
+
+.chat-column.is-thread {
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 .composer-area {
@@ -80,7 +93,9 @@
   }
 
   .chat-column {
-    padding: 24px 18px 16px;
+    --chat-pad-top: 24px;
+    --chat-pad-bottom: 16px;
+    padding: var(--chat-pad-top) 18px var(--chat-pad-bottom);
   }
 
   .composer-area {

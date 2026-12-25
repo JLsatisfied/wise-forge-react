@@ -12,11 +12,12 @@ import { useConversations } from '@/hooks/useConversations'
 import { useChatStream } from '@/hooks/useChatStream'
 import { useSpeech } from '@/hooks/useSpeech'
 import type { ChatContextItem, ChatMessage, Conversation } from '@/types'
+import { collectFindHits } from '@/utils/findHits'
 import { uid } from '@/utils/id'
 import { setThemeActive } from '@/utils/theme'
 import Sidebar from '@/components/chat/Sidebar/Sidebar'
 import ChatHeader, { type ChatPresence } from '@/components/chat/ChatHeader/ChatHeader'
-import MessageList from '@/components/chat/MessageList/MessageList'
+import MessageList, { type MessageListHandle } from '@/components/chat/MessageList/MessageList'
 import Welcome from '@/components/chat/Welcome/Welcome'
 import Composer, { type ComposerHandle } from '@/components/chat/Composer/Composer'
 import ConversationFind from '@/components/chat/ConversationFind/ConversationFind'
@@ -76,9 +77,9 @@ export default function ChatPage() {
   const [findOpen, setFindOpen] = useState(false)
   const [findQuery, setFindQuery] = useState('')
   const [findIndex, setFindIndex] = useState(0)
-  const [findCount, setFindCount] = useState(0)
 
   const scrollRef = useRef<HTMLDivElement>(null)
+  const messageListRef = useRef<MessageListHandle>(null)
   const composerRef = useRef<ComposerHandle>(null)
   const stickToBottomRef = useRef(true)
   const busyIdsRef = useRef(new Set<string>())
@@ -88,8 +89,11 @@ export default function ChatPage() {
   const freezeFollowRef = useRef(false)
   const scrollAnchorRef = useRef<{ messageId: string; top: number } | null>(null)
   const [focusTick, setFocusTick] = useState(0)
+  /** 选中态先画出来。长对话的正文放到下一帧再挂，避免点击后侧栏迟迟不亮 */
+  const [threadId, setThreadId] = useState<string | null>(null)
 
   const activeMessages = activeConversation?.messages
+  const threadReady = threadId === activeId
   const busy = Boolean(activeId && streamingIds.includes(activeId))
   const draftKey = activeId ?? ''
 
@@ -104,10 +108,14 @@ export default function ChatPage() {
   }, [draftKey, writeDraft])
 
   const scrollToBottom = useCallback((smooth = false) => {
-    const element = scrollRef.current
-    if (!element) return
     stickToBottomRef.current = true
     setShowJump(false)
+    if (messageListRef.current) {
+      messageListRef.current.scrollToEnd(smooth)
+      return
+    }
+    const element = scrollRef.current
+    if (!element) return
     element.scrollTo({ top: element.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
   }, [])
 
@@ -119,9 +127,11 @@ export default function ChatPage() {
     setFindOpen(false)
     setFindQuery('')
     setFindIndex(0)
-    setFindCount(0)
-    const element = scrollRef.current
-    if (element) element.scrollTop = element.scrollHeight
+    if (threadId === activeId) scrollToBottom()
+  }, [activeId, scrollToBottom, threadId])
+
+  useEffect(() => {
+    setThreadId(activeId)
   }, [activeId])
 
   // 流式输出时，只要用户仍在底部，就持续跟随最新内容。切换版本的那一次跳过。
@@ -130,10 +140,9 @@ export default function ChatPage() {
       holdScrollRef.current = false
       return
     }
-    const element = scrollRef.current
-    if (!element || !stickToBottomRef.current) return
-    element.scrollTop = element.scrollHeight
-  }, [activeMessages])
+    if (!stickToBottomRef.current) return
+    scrollToBottom()
+  }, [activeMessages, scrollToBottom])
 
   // 版本切换后，把同一条消息拉回点击前的屏幕位置
   useLayoutEffect(() => {
@@ -454,7 +463,7 @@ export default function ChatPage() {
   }
 
   const title = displayTitle(activeConversation?.title)
-  const hasMessages = Boolean(activeMessages && activeMessages.length > 0)
+  const hasMessages = Boolean(threadReady && activeMessages && activeMessages.length > 0)
 
   const presence: ChatPresence = useMemo(() => {
     if (!busy) return 'idle'
@@ -476,14 +485,32 @@ export default function ChatPage() {
     return activeMessages.map((message) => `${message.id}:${message.content.length}`).join('|')
   }, [activeMessages])
 
-  const handleFindCount = useCallback((next: number) => {
-    setFindCount((current) => (current === next ? current : next))
-  }, [])
+  const findHits = useMemo(
+    () => collectFindHits(activeMessages ?? [], findQuery),
+    [activeMessages, findQuery]
+  )
+  const currentFindHit = findHits.length === 0 ? null : findHits[findIndex % findHits.length] ?? null
+  const findHitKey = currentFindHit
+    ? `${currentFindHit.messageId}:${currentFindHit.occurrence}:${findIndex}`
+    : ''
+  const findHitRef = useRef(currentFindHit)
+  findHitRef.current = currentFindHit
+
+  useEffect(() => {
+    if (findIndex >= findHits.length) setFindIndex(0)
+  }, [findHits.length, findIndex])
+
+  useEffect(() => {
+    const hit = findHitRef.current
+    if (!findOpen || !hit) return
+    stickToBottomRef.current = false
+    messageListRef.current?.scrollToMessage(hit.messageId)
+  }, [findHitKey, findOpen])
 
   const stepFind = (delta: number) => {
     setFindIndex((current) => {
-      if (findCount <= 0) return 0
-      return (current + delta + findCount) % findCount
+      if (findHits.length <= 0) return 0
+      return (current + delta + findHits.length) % findHits.length
     })
   }
 
@@ -553,25 +580,27 @@ export default function ChatPage() {
           <ConversationFind
             query={findQuery}
             index={findIndex}
-            count={findCount}
+            count={findHits.length}
             revision={findRevision}
+            hit={currentFindHit}
             scrollerRef={scrollRef}
             onQuery={(value) => {
               setFindQuery(value)
               setFindIndex(0)
             }}
             onStep={stepFind}
-            onCount={handleFindCount}
             onClose={() => setFindOpen(false)}
           />
         )}
 
         <div className="chat-scroll" ref={scrollRef} onScroll={handleScroll}>
-          <div className="chat-column">
-            {hasMessages ? (
+          <div className={hasMessages ? 'chat-column is-thread' : 'chat-column'}>
+            {!threadReady ? null : hasMessages ? (
               <MessageList
+                ref={messageListRef}
                 conversationId={activeId}
                 messages={activeMessages!}
+                scrollerRef={scrollRef}
                 userAvatar={user?.img_url}
                 userName={user?.nickname}
                 busy={busy}
@@ -582,7 +611,6 @@ export default function ChatPage() {
                 onRegenerate={handleRegenerate}
                 onSpeak={handleSpeak}
                 onContinue={handleContinue}
-                revealAll={findOpen && Boolean(findQuery.trim())}
               />
             ) : (
               <Welcome userName={user?.nickname} onPick={handlePickSuggestion} />

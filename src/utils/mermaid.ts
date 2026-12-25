@@ -122,6 +122,34 @@ export function normalizeMermaid(source: string) {
     .join('\n')
 }
 
+const svgCache = new Map<string, string>()
+const pendingCache = new Map<string, Promise<string>>()
+
+function cacheKey(code: string, theme: string) {
+  return `${theme}\n${code}`
+}
+
+/** 同一段源码和主题只画一次。切换对话或虚拟列表重新挂载时直接复用 */
+export function readCachedMermaid(code: string, theme: string) {
+  return svgCache.get(cacheKey(code, theme)) ?? null
+}
+
+export function writeCachedMermaid(code: string, theme: string, svg: string) {
+  svgCache.set(cacheKey(code, theme), svg)
+}
+
+export function readPendingMermaid(code: string, theme: string) {
+  return pendingCache.get(cacheKey(code, theme)) ?? null
+}
+
+export function writePendingMermaid(code: string, theme: string, pending: Promise<string>) {
+  pendingCache.set(cacheKey(code, theme), pending)
+}
+
+export function clearPendingMermaid(code: string, theme: string) {
+  pendingCache.delete(cacheKey(code, theme))
+}
+
 /** 从一整块 Markdown 里取出 Mermaid 源码；不是图则返回 null */
 export function mermaidSource(block: string): string | null {
   const trimmed = block.trim()

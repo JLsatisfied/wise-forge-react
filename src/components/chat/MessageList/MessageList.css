@@ -3,3 +3,17 @@
   flex-direction: column;
   gap: 30px;
 }
+
+.message-list.is-virtual {
+  display: block;
+  position: relative;
+  width: 100%;
+  gap: 0;
+}
+
+.message-virtual-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
