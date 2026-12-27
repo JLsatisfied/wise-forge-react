@@ -23,6 +23,14 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        entryFileNames: 'js/[name]-[hash].js',
+        chunkFileNames: 'js/[name]-[hash].js',
+        assetFileNames: (asset) => {
+          const name = asset.names[0] ?? asset.originalFileNames[0] ?? ''
+          if (name.endsWith('.css')) return 'css/[name]-[hash][extname]'
+          if (/\.(woff2?|ttf|otf|eot)$/.test(name)) return 'fonts/[name]-[hash][extname]'
+          return 'assets/[name]-[hash][extname]'
+        },
         manualChunks: {
           react: ['react', 'react-dom', 'react-router-dom'],
           antd: ['antd', '@ant-design/icons'],
