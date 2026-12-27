@@ -6,6 +6,7 @@ import type { Rule } from 'antd/es/form'
 import { LockOutlined } from '@ant-design/icons'
 import { authApi } from '@/api/auth'
 import { getErrorMessage } from '@/api/http'
+import AuthScene from '@/components/AuthScene/AuthScene'
 import BrandMark from '@/components/BrandMark/BrandMark'
 import LanguageSwitch from '@/components/LanguageSwitch/LanguageSwitch'
 import { strings } from '@/i18n/copy'
@@ -59,6 +60,7 @@ export default function ResetPasswordPage() {
           <BrandMark size={44} />
           <span>{t.brandFull}</span>
         </div>
+        <AuthScene />
         <div className="auth-visual-copy">
           <h1>
             {t.resetHeroA}

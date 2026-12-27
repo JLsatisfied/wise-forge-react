@@ -20,6 +20,7 @@ import { passwordRule, scorePassword } from '@/utils/password'
 import LanguageSwitch from '@/components/LanguageSwitch/LanguageSwitch'
 import { strings } from '@/i18n/copy'
 import { useI18n } from '@/i18n/useI18n'
+import AuthScene from '@/components/AuthScene/AuthScene'
 import BrandMark from '@/components/BrandMark/BrandMark'
 
 type AuthMode = 'login' | 'register' | 'change' | 'reset'
@@ -308,6 +309,8 @@ export default function LoginPage() {
           <BrandMark size={44} />
           <span>{t.brandFull}</span>
         </div>
+
+        <AuthScene />
 
         <div className="auth-visual-copy">
           <h1>
