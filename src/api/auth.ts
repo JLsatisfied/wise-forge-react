@@ -18,6 +18,23 @@ export interface CaptchaResult {
   imgData: string
 }
 
+export interface SliderCaptchaResult {
+  code: number
+  msg?: string
+  bg: string
+  piece: string
+  y: number
+  width: number
+  height: number
+  pieceWidth: number
+  pieceHeight: number
+}
+
+export interface SliderVerifyBody {
+  x: number
+  duration: number
+}
+
 export interface UserResult {
   code: number
   msg: string
@@ -62,6 +79,12 @@ export const authApi = {
   },
   captcha() {
     return http.get<CaptchaResult>(`/captcha?t=${Date.now()}`)
+  },
+  sliderCaptcha() {
+    return http.get<SliderCaptchaResult>(`/sliderCaptcha?t=${Date.now()}`)
+  },
+  verifySlider(body: SliderVerifyBody) {
+    return http.post<SimpleResult>('/sliderCaptcha', body)
   },
   login(body: LoginBody) {
     return http.post<SessionPayload>('/login', body)

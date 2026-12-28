@@ -2,7 +2,7 @@ import './LoginPage.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { App, Button, Checkbox, Form, Input, Tabs } from 'antd'
+import { App, Button, Checkbox, Form, Input, Modal, Tabs } from 'antd'
 import type { Rule } from 'antd/es/form'
 import {
   LockOutlined,
@@ -22,6 +22,7 @@ import { strings } from '@/i18n/copy'
 import { useI18n } from '@/i18n/useI18n'
 import AuthScene from '@/components/AuthScene/AuthScene'
 import BrandMark from '@/components/BrandMark/BrandMark'
+import SliderCaptcha from '@/components/SliderCaptcha/SliderCaptcha'
 
 type AuthMode = 'login' | 'register' | 'change' | 'reset'
 
@@ -104,6 +105,9 @@ export default function LoginPage() {
   const [avatar, setAvatar] = useState('')
   const [captchaSvg, setCaptchaSvg] = useState('')
   const [captchaLoading, setCaptchaLoading] = useState(false)
+  const [sliderOpen, setSliderOpen] = useState(false)
+  const [sliderNonce, setSliderNonce] = useState(0)
+  const pendingLogin = useRef<LoginFormValues | null>(null)
 
   const [loginForm] = Form.useForm<LoginFormValues>()
   const [registerForm] = Form.useForm<RegisterFormValues>()
@@ -158,7 +162,18 @@ export default function LoginPage() {
     if (mode === 'register' || mode === 'reset') void loadCaptcha()
   }, [mode, loadCaptcha])
 
-  const handleLogin = async (values: LoginFormValues) => {
+  const reloadSlider = () => {
+    setSliderNonce((value) => value + 1)
+  }
+
+  const handleLogin = (values: LoginFormValues) => {
+    if (loginLoading || sliderOpen) return
+    pendingLogin.current = values
+    reloadSlider()
+    setSliderOpen(true)
+  }
+
+  const submitLogin = async (values: LoginFormValues) => {
     if (loginLoading) return
     setLoginLoading(true)
     try {
@@ -173,6 +188,7 @@ export default function LoginPage() {
       })
       if (data.code !== 0 || !data.token) {
         toast.error(data.msg || t.loginFailed)
+        reloadSlider()
         return
       }
       useAuthStore.getState().signIn({
@@ -181,10 +197,12 @@ export default function LoginPage() {
         refreshToken: data.refreshToken ?? null,
         freeLogin: Boolean(values.freeLogin)
       })
+      setSliderOpen(false)
       toast.success(t.loginSuccess)
       navigate(paths.chat, { replace: true })
     } catch (error) {
       toast.error(getErrorMessage(error, t.loginFailed))
+      reloadSlider()
     } finally {
       setLoginLoading(false)
     }
@@ -673,6 +691,24 @@ export default function LoginPage() {
           />
           )}
         </div>
+        <Modal
+          open={sliderOpen}
+          title={t.sliderTitle}
+          footer={null}
+          destroyOnHidden
+          width={440}
+          maskClosable={!loginLoading}
+          closable={!loginLoading}
+          onCancel={() => setSliderOpen(false)}
+        >
+          <SliderCaptcha
+            resetKey={sliderNonce}
+            onVerified={() => {
+              const values = pendingLogin.current
+              if (values) void submitLogin(values)
+            }}
+          />
+        </Modal>
         <div className="auth-mobile-foot">
           <span>© {new Date().getFullYear()} {t.brandLine}</span>
           <IcpRecord />

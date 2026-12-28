@@ -13,6 +13,7 @@ const AUTH_PATHS = [
   '/refresh',
   '/register',
   '/captcha',
+  '/sliderCaptcha',
   '/publicKey',
   '/resetPassword',
   '/confirmReset',

@@ -1,0 +1,121 @@
+.slider-captcha {
+  margin-bottom: 16px;
+}
+
+.slider-captcha-board {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  border-radius: 12px;
+  background: var(--wf-primary-soft);
+  user-select: none;
+  touch-action: none;
+}
+
+.slider-captcha-bg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.slider-captcha-piece {
+  position: absolute;
+  top: 0;
+  left: 0;
+  cursor: grab;
+  filter: drop-shadow(0 4px 8px rgba(31, 35, 51, 0.28));
+}
+
+.slider-captcha-piece:active {
+  cursor: grabbing;
+}
+
+.slider-captcha-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--wf-text-3);
+  font-size: 13px;
+}
+
+.slider-captcha-refresh {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.86);
+  color: var(--wf-text-2);
+  cursor: pointer;
+}
+
+.slider-captcha-refresh:hover {
+  color: var(--wf-primary);
+}
+
+.slider-captcha-track {
+  position: relative;
+  height: 40px;
+  margin-top: 10px;
+  overflow: hidden;
+  border: 1px solid var(--wf-border);
+  border-radius: 10px;
+  background: var(--wf-bg);
+  user-select: none;
+  touch-action: none;
+}
+
+.slider-captcha-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--wf-primary-soft);
+}
+
+.slider-captcha-track-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--wf-text-3);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.slider-captcha-handle {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 34px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--wf-surface);
+  color: var(--wf-primary);
+  box-shadow: 0 2px 8px rgba(31, 35, 51, 0.12);
+  font-size: 20px;
+  line-height: 1;
+  cursor: grab;
+}
+
+.slider-captcha-handle:disabled {
+  cursor: default;
+}
+
+.slider-captcha.is-passed .slider-captcha-track {
+  border-color: var(--wf-primary);
+}
+
+.slider-captcha.is-passed .slider-captcha-track-text,
+.slider-captcha.is-passed .slider-captcha-handle {
+  color: var(--wf-primary);
+}
+
+.slider-captcha.is-failed .slider-captcha-track-text {
+  color: #d4380d;
+}
