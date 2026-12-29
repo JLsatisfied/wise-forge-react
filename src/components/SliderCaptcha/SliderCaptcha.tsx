@@ -50,7 +50,7 @@ export default function SliderCaptcha({ resetKey, onVerified, onReset }: SliderC
     setHint('')
     onReset?.()
     try {
-      const { data } = await authApi.sliderCaptcha()
+      const { data } = await authApi.getSliderCaptcha()
       if (seq !== loadSeq.current) return
       if (data.code !== 0 || !data.bg || !data.piece) {
         setChallenge(null)
@@ -95,7 +95,7 @@ export default function SliderCaptcha({ resetKey, onVerified, onReset }: SliderC
     const duration = Date.now() - dragRef.current.startedAt
     setStatus('checking')
     try {
-      const { data } = await authApi.verifySlider({ x: nextOffset, duration })
+      const { data } = await authApi.verifySliderCaptcha({ x: nextOffset, duration })
       if (data.code !== 0) {
         setStatus('failed')
         setHint(data.msg || t.sliderRetry)

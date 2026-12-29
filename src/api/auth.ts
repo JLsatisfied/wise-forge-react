@@ -80,11 +80,11 @@ export const authApi = {
   captcha() {
     return http.get<CaptchaResult>(`/captcha?t=${Date.now()}`)
   },
-  sliderCaptcha() {
-    return http.get<SliderCaptchaResult>(`/sliderCaptcha?t=${Date.now()}`)
+  getSliderCaptcha() {
+    return http.get<SliderCaptchaResult>(`/getSliderCaptcha?t=${Date.now()}`)
   },
-  verifySlider(body: SliderVerifyBody) {
-    return http.post<SimpleResult>('/sliderCaptcha', body)
+  verifySliderCaptcha(body: SliderVerifyBody) {
+    return http.post<SimpleResult>('/verifySliderCaptcha', body)
   },
   login(body: LoginBody) {
     return http.post<SessionPayload>('/login', body)

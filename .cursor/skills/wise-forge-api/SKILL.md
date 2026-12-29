@@ -37,7 +37,7 @@ JSON 请求走 `src/api/http.ts` 的 `http`（axios）。`baseURL` 是 `VITE_API
 
 `http` 会在过期前 60 秒静默刷新，401 时再刷新并重放一次。以下路径不能触发刷新，新的同类接口要加进 `AUTH_PATHS`：
 
-`/login`、`/refresh`、`/register`、`/captcha`、`/publicKey`、`/resetPassword`、`/confirmReset`、`/changePassword`、`/logout`
+`/login`、`/refresh`、`/register`、`/captcha`、`/getSliderCaptcha`、`/verifySliderCaptcha`、`/publicKey`、`/resetPassword`、`/confirmReset`、`/changePassword`、`/logout`
 
 刷新请求必须用独立的 axios 调用，不能用 `http` 实例，否则失败会再次进入拦截器。
 
