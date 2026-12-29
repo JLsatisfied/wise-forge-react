@@ -9,7 +9,7 @@ description: >-
 
 技术栈已经定死：React 19、TypeScript（strict）、Vite 6、Ant Design 5、React Router 7、Zustand、axios。不要引入新的 UI 库、状态库、CSS 方案或路由方案。
 
-开发服务端口 `5174`，`/aicg` 代理到 `http://127.0.0.1:5002`。验证码的 session cookie 依赖这条同源代理，不要改成跨域直连。
+开发服务端口 `5174`，`/aicg` 代理到 `http://127.0.0.1:5002`。验证码的校验 cookie 依赖这条同源代理，不要改成跨域直连。
 
 ## 文件放哪
 

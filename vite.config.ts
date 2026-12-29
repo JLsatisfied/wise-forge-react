@@ -12,7 +12,7 @@ export default defineConfig({
   },
   server: {
     port: 5174,
-    // 走同源代理：验证码依赖的 session cookie 才能正常回传，SSE 也不会被 CORS 拦截
+    // 走同源代理：验证码依赖的校验 cookie 才能正常回传，SSE 也不会被 CORS 拦截
     proxy: {
       '/aicg': {
         target: 'http://127.0.0.1:5002',

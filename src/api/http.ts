@@ -33,7 +33,7 @@ let refreshing: Promise<string | null> | null = null
 export const http = axios.create({
   baseURL: API_BASE,
   timeout: 15000,
-  // 验证码依赖 session cookie，refresh token 也走 HttpOnly Cookie
+  // 验证码依赖校验 cookie，refresh token 也走 HttpOnly Cookie
   withCredentials: true
 })
 

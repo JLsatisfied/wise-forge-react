@@ -11,7 +11,7 @@ description: >-
 
 ## 普通 JSON
 
-JSON 请求走 `src/api/http.ts` 的 `http`（axios）。`baseURL` 是 `VITE_API_BASE`，缺省 `/aicg/`。`withCredentials: true` 必须保留，验证码 session 和 refresh token cookie 都靠它。
+JSON 请求走 `src/api/http.ts` 的 `http`（axios）。`baseURL` 是 `VITE_API_BASE`，缺省 `/aicg/`。`withCredentials: true` 必须保留，验证码校验 cookie 和 refresh token cookie 都靠它。
 
 新接口加到对应模块的对象上，组件只调用这些方法：
 
