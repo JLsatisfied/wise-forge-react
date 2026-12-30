@@ -1,7 +1,9 @@
 import './Sidebar.css'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { App, Avatar, Button, Dropdown, Input, Modal } from 'antd'
+import type { InputRef } from 'antd'
 import {
+  CloseOutlined,
   DeleteOutlined,
   EditOutlined,
   LogoutOutlined,
@@ -58,20 +60,22 @@ export default function Sidebar({
   const { locale, t } = useI18n()
   const { modal } = App.useApp()
   const [query, setQuery] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
   const [renaming, setRenaming] = useState<Conversation | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [sharingId, setSharingId] = useState<string | null>(null)
+  const searchInputRef = useRef<InputRef>(null)
 
-  const visibleConversations = useMemo(() => {
-    const keyword = query.trim().toLowerCase()
-    if (!keyword) return conversations
+  const keyword = query.trim().toLowerCase()
+  const matchedConversations = useMemo(() => {
+    if (!keyword) return []
     return conversations.filter((conversation) => displayTitle(conversation.title).toLowerCase().includes(keyword))
-  }, [conversations, query, locale])
+  }, [conversations, keyword, locale])
 
   const groups = useMemo(() => {
-    const pinned = visibleConversations.filter((conversation) => conversation.pinnedAt)
+    const pinned = conversations.filter((conversation) => conversation.pinnedAt)
     const map = new Map<string, Conversation[]>()
-    for (const conversation of visibleConversations) {
+    for (const conversation of conversations) {
       if (conversation.pinnedAt) continue
       const label = groupLabel(conversation.updatedAt, t)
       const list = map.get(label) ?? []
@@ -80,7 +84,23 @@ export default function Sidebar({
     }
     const dated = Array.from(map.entries()).map(([label, items]) => ({ label, items }))
     return pinned.length ? [{ label: t.pinned, items: pinned }, ...dated] : dated
-  }, [t, visibleConversations])
+  }, [conversations, t])
+
+  useEffect(() => {
+    if (!searchOpen) return
+    const timer = window.setTimeout(() => searchInputRef.current?.focus(), 0)
+    return () => window.clearTimeout(timer)
+  }, [searchOpen])
+
+  const closeSearch = () => {
+    setSearchOpen(false)
+    setQuery('')
+  }
+
+  const pickConversation = (id: string) => {
+    onSelect(id)
+    closeSearch()
+  }
 
   const openRename = (conversation: Conversation) => {
     setRenaming(conversation)
@@ -112,6 +132,15 @@ export default function Sidebar({
           <strong>{t.brand}</strong>
           <span>{locale === 'en' ? '未来智匠' : 'Wise Forge'}</span>
         </div>
+        <button
+          type="button"
+          className={searchOpen ? 'sidebar-search-btn is-on' : 'sidebar-search-btn'}
+          aria-label={t.searchChats}
+          aria-expanded={searchOpen}
+          onClick={() => setSearchOpen(true)}
+        >
+          <SearchOutlined />
+        </button>
       </div>
 
       <Button
@@ -124,16 +153,6 @@ export default function Sidebar({
         {t.newChat}
       </Button>
 
-      <Input
-        className="conv-search"
-        allowClear
-        prefix={<SearchOutlined />}
-        placeholder={t.searchChats}
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        aria-label={t.searchChats}
-      />
-
       <div className="conv-scroll">
         {loading && conversations.length === 0 ? (
           <ConversationListSkeleton />
@@ -141,11 +160,6 @@ export default function Sidebar({
           <div className="conv-empty">
             <p>{t.noChats}</p>
             <span>{t.noChatsHint}</span>
-          </div>
-        ) : visibleConversations.length === 0 ? (
-          <div className="conv-empty">
-            <p>{t.noMatch}</p>
-            <span>{t.noMatchHint}</span>
           </div>
         ) : (
           groups.map((group) => (
@@ -234,6 +248,61 @@ export default function Sidebar({
         userId={user?.id ?? 0}
         onClose={() => setSharingId(null)}
       />
+
+      <Modal
+        open={searchOpen}
+        footer={null}
+        closable={false}
+        destroyOnHidden
+        width={480}
+        className="conv-search-modal"
+        onCancel={closeSearch}
+      >
+        <div className="conv-search-bar">
+          <Input
+            ref={searchInputRef}
+            className="conv-search"
+            allowClear
+            size="large"
+            prefix={<SearchOutlined />}
+            placeholder={t.searchChats}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            aria-label={t.searchChats}
+          />
+          <button
+            type="button"
+            className="conv-search-close"
+            aria-label={t.closeSearch}
+            onClick={closeSearch}
+          >
+            <CloseOutlined />
+          </button>
+        </div>
+        {keyword && matchedConversations.length > 0 ? (
+          <div className="conv-search-results">
+            {matchedConversations.map((conversation) => (
+              <button
+                key={conversation.id}
+                type="button"
+                className={
+                  conversation.id === activeId ? 'conv-search-item is-active' : 'conv-search-item'
+                }
+                onClick={() => pickConversation(conversation.id)}
+              >
+                {conversation.pinnedAt ? <PushpinFilled className="conv-pin" /> : null}
+                <span>{displayTitle(conversation.title)}</span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {keyword && matchedConversations.length === 0 ? (
+          <div className="conv-search-empty">
+            <p>{conversations.length === 0 ? t.noChats : t.noMatch}</p>
+            <span>{conversations.length === 0 ? t.noChatsHint : t.noMatchHint}</span>
+          </div>
+        ) : null}
+      </Modal>
 
       <Modal
         open={Boolean(renaming)}

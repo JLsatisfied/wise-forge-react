@@ -104,8 +104,10 @@
 }
 
 .chat-sk-search {
+  width: 32px;
   height: 32px;
-  border-radius: 10px;
+  margin-left: auto;
+  border-radius: 9px;
 }
 
 .chat-sk-conv {

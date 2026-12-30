@@ -12,9 +12,9 @@ export default function ChatSkeleton() {
         <div className="chat-sk-brand">
           <span className="chat-sk-block chat-sk-logo" />
           <span className="chat-sk-block chat-sk-name" />
+          <span className="chat-sk-block chat-sk-search" />
         </div>
         <span className="chat-sk-block chat-sk-btn" />
-        <span className="chat-sk-block chat-sk-search" />
         <div className="chat-sk-convs">
           {CONV_WIDTHS.map((width) => (
             <span key={width} className="chat-sk-block chat-sk-conv" style={{ width }} />

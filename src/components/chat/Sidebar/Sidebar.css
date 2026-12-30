@@ -13,9 +13,37 @@
 }
 
 .sidebar-brand-text {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   line-height: 1.2;
+}
+
+.sidebar-search-btn {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--wf-text-2);
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s;
+}
+
+.sidebar-search-btn:hover,
+.sidebar-search-btn.is-on {
+  background: rgba(79, 110, 247, 0.1);
+  color: var(--wf-primary);
+}
+
+.sidebar-search-btn:focus-visible {
+  outline: 2px solid rgba(79, 110, 247, 0.45);
+  outline-offset: 1px;
 }
 
 .sidebar-brand-text strong {
@@ -34,13 +62,118 @@
   height: 42px;
   border-radius: 12px;
   box-shadow: 0 8px 18px rgba(79, 110, 247, 0.22);
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
-.conv-search {
-  margin-bottom: 12px;
+.conv-search-modal {
+  top: 18vh;
+  padding-bottom: 0;
+}
+
+.conv-search-modal .ant-modal-content {
+  padding: 16px;
+  background: var(--wf-surface);
+  border: 0;
+  box-shadow: 0 18px 40px rgba(31, 35, 51, 0.16);
+}
+
+.conv-search-modal .ant-modal-header,
+.conv-search-modal .ant-modal-footer {
+  display: none;
+}
+
+.conv-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.conv-search.ant-input-affix-wrapper,
+.conv-search.ant-input-affix-wrapper:hover,
+.conv-search.ant-input-affix-wrapper-focused,
+.conv-search.ant-input-affix-wrapper:focus,
+.conv-search.ant-input-affix-wrapper:focus-within {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  box-shadow: none;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.72);
+}
+
+.conv-search-close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--wf-text-2);
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s;
+}
+
+.conv-search-close:hover {
+  background: rgba(31, 35, 51, 0.06);
+  color: var(--wf-text);
+}
+
+.conv-search-close:focus-visible {
+  outline: 2px solid rgba(79, 110, 247, 0.45);
+  outline-offset: 1px;
+}
+
+.conv-search-results {
+  max-height: 320px;
+  overflow-y: auto;
+  margin-top: 10px;
+}
+
+.conv-search-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--wf-text-2);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.conv-search-item span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conv-search-item:hover,
+.conv-search-item.is-active {
+  background: rgba(79, 110, 247, 0.08);
+  color: var(--wf-text);
+}
+
+.conv-search-empty {
+  padding: 18px 8px 10px;
+  text-align: center;
+  color: var(--wf-text-3);
+}
+
+.conv-search-empty p {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+
+.conv-search-empty span {
+  font-size: 12px;
 }
 
 .conv-scroll {
@@ -216,14 +349,32 @@
   color: #e5484d;
 }
 
-html[data-theme='dark'] .conv-search {
+html[data-theme='dark'] .conv-search.ant-input-affix-wrapper,
+html[data-theme='dark'] .conv-search.ant-input-affix-wrapper:hover,
+html[data-theme='dark'] .conv-search.ant-input-affix-wrapper-focused,
+html[data-theme='dark'] .conv-search.ant-input-affix-wrapper:focus,
+html[data-theme='dark'] .conv-search.ant-input-affix-wrapper:focus-within {
   background: rgba(255, 255, 255, 0.06);
 }
 
+html[data-theme='dark'] .conv-search-modal .ant-modal-content {
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+}
+
+html[data-theme='dark'] .sidebar-search-btn:hover,
+html[data-theme='dark'] .sidebar-search-btn.is-on,
+html[data-theme='dark'] .conv-search-close:hover,
+html[data-theme='dark'] .conv-search-item:hover,
+html[data-theme='dark'] .conv-search-item.is-active,
 html[data-theme='dark'] .conv-item:hover,
 html[data-theme='dark'] .conv-more:hover,
 html[data-theme='dark'] .sidebar-logout:hover {
   background: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme='dark'] .sidebar-search-btn:hover,
+html[data-theme='dark'] .sidebar-search-btn.is-on {
+  color: var(--wf-primary);
 }
 
 html[data-theme='dark'] .conv-item.is-active,
