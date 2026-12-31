@@ -24,6 +24,8 @@ interface Challenge {
 
 type SliderStatus = 'loading' | 'ready' | 'checking' | 'passed' | 'failed'
 
+const REFRESH_GAP_MS = 800
+
 function svgSrc(svg: string) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
@@ -34,6 +36,9 @@ export default function SliderCaptcha({ resetKey, onVerified, onReset }: SliderC
   const dragRef = useRef({ active: false, startX: 0, origin: 0, latest: 0, startedAt: 0 })
   const dragHandlers = useRef({ moveTo: (_clientX: number) => {}, endDrag: () => {} })
   const loadSeq = useRef(0)
+  const loadingRef = useRef(false)
+  const lastManualAt = useRef(0)
+  const challengeRef = useRef<Challenge | null>(null)
   const [challenge, setChallenge] = useState<Challenge | null>(null)
   const [status, setStatus] = useState<SliderStatus>('loading')
   const [offset, setOffset] = useState(0)
@@ -43,22 +48,36 @@ export default function SliderCaptcha({ resetKey, onVerified, onReset }: SliderC
   const scale = challenge && boardWidth ? boardWidth / challenge.width : 1
   const maxOffset = challenge ? challenge.width - challenge.pieceWidth : 0
 
-  const loadChallenge = useCallback(async () => {
+  const loadChallenge = useCallback(async (source: 'auto' | 'manual' = 'auto') => {
+    if (source === 'manual') {
+      if (loadingRef.current) return
+      const now = Date.now()
+      if (now - lastManualAt.current < REFRESH_GAP_MS) return
+      lastManualAt.current = now
+    }
+    loadingRef.current = true
     const seq = ++loadSeq.current
+    const keepCurrent = source === 'manual' && Boolean(challengeRef.current)
     setStatus('loading')
     setOffset(0)
-    setHint('')
+    if (!keepCurrent) setHint('')
     onReset?.()
     try {
       const { data } = await authApi.getSliderCaptcha()
       if (seq !== loadSeq.current) return
       if (data.code !== 0 || !data.bg || !data.piece) {
+        if (keepCurrent && challengeRef.current) {
+          setStatus('ready')
+          setHint(data.msg || t.sliderTooOften)
+          return
+        }
+        challengeRef.current = null
         setChallenge(null)
         setStatus('failed')
         setHint(data.msg || t.sliderFailed)
         return
       }
-      setChallenge({
+      const next = {
         bg: data.bg,
         piece: data.piece,
         y: data.y,
@@ -66,15 +85,26 @@ export default function SliderCaptcha({ resetKey, onVerified, onReset }: SliderC
         height: data.height,
         pieceWidth: data.pieceWidth,
         pieceHeight: data.pieceHeight
-      })
+      }
+      challengeRef.current = next
+      setChallenge(next)
       setStatus('ready')
+      setHint('')
     } catch (error) {
       if (seq !== loadSeq.current) return
+      if (keepCurrent && challengeRef.current) {
+        setStatus('ready')
+        setHint(getErrorMessage(error, t.sliderTooOften))
+        return
+      }
+      challengeRef.current = null
       setChallenge(null)
       setStatus('failed')
       setHint(getErrorMessage(error, t.sliderFailed))
+    } finally {
+      if (seq === loadSeq.current) loadingRef.current = false
     }
-  }, [onReset, t.sliderFailed])
+  }, [onReset, t.sliderFailed, t.sliderTooOften])
 
   useEffect(() => {
     void loadChallenge()
@@ -197,7 +227,8 @@ export default function SliderCaptcha({ resetKey, onVerified, onReset }: SliderC
         <button
           type="button"
           className="slider-captcha-refresh"
-          onClick={() => void loadChallenge()}
+          onClick={() => void loadChallenge('manual')}
+          disabled={status === 'loading' || status === 'checking' || status === 'passed'}
           aria-label={t.sliderRefresh}
         >
           <ReloadOutlined />

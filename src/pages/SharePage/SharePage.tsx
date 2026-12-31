@@ -12,6 +12,7 @@ import { useI18n } from '@/i18n/useI18n'
 import type { ChatMessage } from '@/types'
 import BrandMark from '@/components/BrandMark/BrandMark'
 import MarkdownStream from '@/components/chat/MarkdownStream/MarkdownStream'
+import HtmlPreviewDrawer, { HtmlPreviewContext } from '@/components/chat/HtmlPreviewDrawer/HtmlPreviewDrawer'
 
 export default function SharePage() {
   const { t } = useI18n()
@@ -20,6 +21,7 @@ export default function SharePage() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -69,7 +71,9 @@ export default function SharePage() {
   }
 
   return (
+    <HtmlPreviewContext.Provider value={setPreviewHtml}>
     <div className="share-page">
+      <div className="share-body">
       <header className="share-top">
         <BrandMark size={32} />
         <div>
@@ -107,6 +111,9 @@ export default function SharePage() {
           )}
         </div>
       </main>
+      </div>
+      <HtmlPreviewDrawer html={previewHtml} onClose={() => setPreviewHtml(null)} />
     </div>
+    </HtmlPreviewContext.Provider>
   )
 }

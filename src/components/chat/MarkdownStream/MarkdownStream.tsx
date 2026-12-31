@@ -1,5 +1,5 @@
 import './MarkdownStream.css'
-import { createContext, memo, useContext, useMemo, useRef, useState } from 'react'
+import { createContext, memo, useContext, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import type { Components } from 'react-markdown'
@@ -9,9 +9,11 @@ import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
 import { Highlight, themes } from 'prism-react-renderer'
-import { App, Modal } from 'antd'
+import { App } from 'antd'
 import { CheckOutlined, CopyOutlined, EyeOutlined } from '@ant-design/icons'
 import { useI18n } from '@/i18n/useI18n'
+import { useHtmlPreview } from '../HtmlPreviewDrawer/HtmlPreviewDrawer'
+import { getThemeSnapshot, subscribeTheme } from '@/utils/theme'
 import { normalizeLanguage } from '@/utils/codeHighlight'
 import { withCitationMarkers } from '@/utils/citations'
 import { normalizeMathDelimiters, splitMarkdownBlocks } from '@/utils/markdown'
@@ -47,7 +49,8 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   const { message } = App.useApp()
   const [copied, setCopied] = useState(false)
   const { t } = useI18n()
-  const [previewHtml, setPreviewHtml] = useState<string | null>(null)
+  const openPreview = useHtmlPreview()
+  const themeMode = useSyncExternalStore(subscribeTheme, getThemeSnapshot, () => 'light' as const)
   const language = extractLanguage(children)
   const isHtml = /^(html?|xhtml)$/i.test(language)
   const prismLanguage = normalizeLanguage(language)
@@ -67,69 +70,52 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   }
 
   const handlePreview = () => {
-    setPreviewHtml(codeText || preRef.current?.innerText || '')
+    openPreview(codeText || preRef.current?.innerText || '')
   }
 
   return (
-    <>
-      <div className="md-code">
-        <div className="md-code-head">
-          <span className="md-code-lang">{language || 'code'}</span>
-          <div className="md-code-actions">
-            {isHtml && (
-              <button type="button" className="md-code-copy" onClick={handlePreview}>
-                <EyeOutlined />
-                <span>{t.preview}</span>
-              </button>
-            )}
-            <button type="button" className="md-code-copy" onClick={handleCopy}>
-              {copied ? <CheckOutlined /> : <CopyOutlined />}
-              <span>{copied ? t.copied : t.copy}</span>
+    <div className="md-code">
+      <div className="md-code-head">
+        <span className="md-code-lang">{language || 'code'}</span>
+        <div className="md-code-actions">
+          {isHtml && (
+            <button type="button" className="md-code-copy" onClick={handlePreview}>
+              <EyeOutlined />
+              <span>{t.preview}</span>
             </button>
-          </div>
+          )}
+          <button type="button" className="md-code-copy" onClick={handleCopy}>
+            {copied ? <CheckOutlined /> : <CopyOutlined />}
+            <span>{copied ? t.copied : t.copy}</span>
+          </button>
         </div>
-        {prismLanguage ? (
-          <Highlight theme={themes.nightOwl} code={codeText} language={prismLanguage}>
-            {({ className, style, tokens, getLineProps, getTokenProps }) => (
-              <pre
-                ref={preRef}
-                className={`${className} md-code-highlight`}
-                style={{ ...style, backgroundColor: 'transparent' }}
-              >
-                {tokens.map((line, lineIndex) => (
-                  <div key={lineIndex} {...getLineProps({ line })}>
-                    {line.map((token, tokenIndex) => (
-                      <span key={tokenIndex} {...getTokenProps({ token })} />
-                    ))}
-                  </div>
-                ))}
-              </pre>
-            )}
-          </Highlight>
-        ) : (
-          <pre ref={preRef}>{children}</pre>
-        )}
       </div>
-
-      <Modal
-        open={previewHtml !== null}
-        onCancel={() => setPreviewHtml(null)}
-        footer={null}
-        width={980}
-        title={t.htmlPreview}
-        className="html-preview-modal"
-        destroyOnHidden
-      >
-        <p className="html-preview-note">{t.htmlPreviewNote}</p>
-        <iframe
-          className="html-preview-frame"
-          title={t.htmlFrame}
-          sandbox="allow-scripts allow-forms allow-modals allow-popups"
-          referrerPolicy="no-referrer"
-          srcDoc={previewHtml ?? ''}
-        />
-      </Modal>
-    </>
+      {prismLanguage ? (
+        <Highlight
+          theme={themeMode === 'dark' ? themes.nightOwl : themes.nightOwlLight}
+          code={codeText}
+          language={prismLanguage}
+        >
+          {({ className, style, tokens, getLineProps, getTokenProps }) => (
+            <pre
+              ref={preRef}
+              className={`${className} md-code-highlight`}
+              style={{ ...style, backgroundColor: 'transparent' }}
+            >
+              {tokens.map((line, lineIndex) => (
+                <div key={lineIndex} {...getLineProps({ line })}>
+                  {line.map((token, tokenIndex) => (
+                    <span key={tokenIndex} {...getTokenProps({ token })} />
+                  ))}
+                </div>
+              ))}
+            </pre>
+          )}
+        </Highlight>
+      ) : (
+        <pre ref={preRef}>{children}</pre>
+      )}
+    </div>
   )
 }
 

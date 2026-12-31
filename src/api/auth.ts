@@ -62,6 +62,11 @@ export interface ChangePasswordBody {
   newPassword: string
 }
 
+export interface UpdateUserBody {
+  nickname: string
+  img_url: string
+}
+
 export interface ResetPasswordBody {
   user: string
   email: string
@@ -103,6 +108,9 @@ export const authApi = {
   },
   getUser() {
     return http.get<UserResult>('/getUser')
+  },
+  updateUser(body: UpdateUserBody) {
+    return http.post<UserResult>('/updateUser', body)
   },
   logout(refreshToken?: string | null) {
     return http.post<SimpleResult>('/logout', refreshToken ? { refreshToken } : {})

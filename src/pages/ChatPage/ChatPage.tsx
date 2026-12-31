@@ -21,6 +21,7 @@ import MessageList, { type MessageListHandle } from '@/components/chat/MessageLi
 import Welcome from '@/components/chat/Welcome/Welcome'
 import Composer, { type ComposerHandle } from '@/components/chat/Composer/Composer'
 import ConversationFind from '@/components/chat/ConversationFind/ConversationFind'
+import HtmlPreviewDrawer, { HtmlPreviewContext } from '@/components/chat/HtmlPreviewDrawer/HtmlPreviewDrawer'
 
 const THINKING_STORAGE_KEY = 'wise-forge-react:thinking'
 const WEB_SEARCH_STORAGE_KEY = 'wise-forge-react:web-search'
@@ -77,6 +78,7 @@ export default function ChatPage() {
   const [findOpen, setFindOpen] = useState(false)
   const [findQuery, setFindQuery] = useState('')
   const [findIndex, setFindIndex] = useState(0)
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null)
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const messageListRef = useRef<MessageListHandle>(null)
@@ -127,6 +129,7 @@ export default function ChatPage() {
     setFindOpen(false)
     setFindQuery('')
     setFindIndex(0)
+    setPreviewHtml(null)
     if (threadId === activeId) scrollToBottom()
   }, [activeId, scrollToBottom, threadId])
 
@@ -528,6 +531,7 @@ export default function ChatPage() {
   }, [hasMessages])
 
   return (
+    <HtmlPreviewContext.Provider value={setPreviewHtml}>
     <div className="chat-page">
       <aside className="chat-sidebar">
         <Sidebar
@@ -646,6 +650,9 @@ export default function ChatPage() {
           />
         </div>
       </main>
+
+      <HtmlPreviewDrawer html={previewHtml} onClose={() => setPreviewHtml(null)} />
     </div>
+    </HtmlPreviewContext.Provider>
   )
 }

@@ -1,5 +1,5 @@
 import './Sidebar.css'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { App, Avatar, Button, Dropdown, Input, Modal } from 'antd'
 import type { InputRef } from 'antd'
 import {
@@ -16,8 +16,11 @@ import {
 } from '@ant-design/icons'
 import ShareDialog from '@/components/chat/ShareDialog/ShareDialog'
 import { ConversationListSkeleton } from '@/components/chat/ChatSkeleton/ChatSkeleton'
+import { authApi } from '@/api/auth'
+import { getErrorMessage } from '@/api/http'
 import { displayTitle, type Copy } from '@/i18n/copy'
 import { useI18n } from '@/i18n/useI18n'
+import { useAuthStore } from '@/store/auth'
 import type { AuthUser, Conversation } from '@/types'
 import BrandMark from '@/components/BrandMark/BrandMark'
 
@@ -58,13 +61,19 @@ export default function Sidebar({
   onLogout
 }: SidebarProps) {
   const { locale, t } = useI18n()
-  const { modal } = App.useApp()
+  const { modal, message } = App.useApp()
+  const setUser = useAuthStore((state) => state.setUser)
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [renaming, setRenaming] = useState<Conversation | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [sharingId, setSharingId] = useState<string | null>(null)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [profileNickname, setProfileNickname] = useState('')
+  const [profileAvatar, setProfileAvatar] = useState('')
+  const [profileSaving, setProfileSaving] = useState(false)
   const searchInputRef = useRef<InputRef>(null)
+  const avatarInputRef = useRef<HTMLInputElement>(null)
 
   const keyword = query.trim().toLowerCase()
   const matchedConversations = useMemo(() => {
@@ -122,6 +131,58 @@ export default function Sidebar({
     if (!renaming) return
     const saved = await onRename(renaming.id, renameValue)
     if (saved) setRenaming(null)
+  }
+
+  const openProfile = () => {
+    if (!user) return
+    setProfileNickname(user.nickname || '')
+    setProfileAvatar(user.img_url || '')
+    setProfileOpen(true)
+  }
+
+  const handleAvatarFile = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (!['image/png', 'image/jpeg', 'image/jpg'].includes(file.type)) {
+      message.error(t.avatarType)
+      return
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      message.error(t.avatarSize)
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setProfileAvatar(reader.result)
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const submitProfile = async () => {
+    const nickname = profileNickname.trim()
+    if (!nickname) {
+      message.error(t.enterNickname)
+      return
+    }
+    setProfileSaving(true)
+    try {
+      const { data } = await authApi.updateUser({
+        nickname,
+        img_url: profileAvatar
+      })
+      if (data.code !== 0 || !data.users) {
+        message.error(data.msg || t.profileSaveFailed)
+        return
+      }
+      setUser(data.users)
+      message.success(t.profileSaved)
+      setProfileOpen(false)
+    } catch (error) {
+      message.error(getErrorMessage(error, t.profileSaveFailed))
+    } finally {
+      setProfileSaving(false)
+    }
   }
 
   return (
@@ -229,13 +290,20 @@ export default function Sidebar({
 
       <div className="sidebar-footer">
         <div className="sidebar-user">
-          <Avatar size={32} src={user?.img_url || undefined}>
-            {!user?.img_url ? (user?.nickname || t.brand).trim().slice(0, 1) : null}
-          </Avatar>
-          <div className="sidebar-user-meta">
-            <span>{user?.nickname || t.user}</span>
-            <small>@{user?.username || 'unknown'}</small>
-          </div>
+          <button
+            type="button"
+            className="sidebar-user-main"
+            onClick={openProfile}
+            aria-label={t.editProfile}
+          >
+            <Avatar size={32} src={user?.img_url || undefined}>
+              {!user?.img_url ? (user?.nickname || t.brand).trim().slice(0, 1) : null}
+            </Avatar>
+            <div className="sidebar-user-meta">
+              <span>{user?.nickname || t.user}</span>
+              <small>@{user?.username || 'unknown'}</small>
+            </div>
+          </button>
           <button type="button" className="sidebar-logout" onClick={onLogout}>
             <LogoutOutlined />
             <span>{t.logout}</span>
@@ -320,6 +388,63 @@ export default function Sidebar({
           placeholder={t.renamePlaceholder}
           autoFocus
         />
+      </Modal>
+
+      <Modal
+        open={profileOpen}
+        title={t.editProfile}
+        okText={t.save}
+        cancelText={t.cancel}
+        confirmLoading={profileSaving}
+        onOk={() => void submitProfile()}
+        onCancel={() => setProfileOpen(false)}
+        destroyOnHidden
+        width={360}
+        className="profile-modal"
+        centered
+      >
+        <div className="profile-form">
+          <div className="profile-avatar-block">
+            <button
+              type="button"
+              className="profile-avatar-btn"
+              onClick={() => avatarInputRef.current?.click()}
+              aria-label={t.changeAvatar}
+            >
+              {profileAvatar ? (
+                <img src={profileAvatar} alt={t.avatarPreview} />
+              ) : (
+                <span>{(profileNickname || t.brand).trim().slice(0, 1)}</span>
+              )}
+            </button>
+            <div className="profile-avatar-text">
+              <strong>{t.changeAvatar}</strong>
+              <span>{t.avatarHint}</span>
+            </div>
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/png,image/jpeg"
+              hidden
+              onChange={handleAvatarFile}
+            />
+          </div>
+          <label className="profile-field">
+            <span>{t.nickname}</span>
+            <Input
+              value={profileNickname}
+              onChange={(event) => setProfileNickname(event.target.value)}
+              onPressEnter={() => void submitProfile()}
+              maxLength={20}
+              placeholder={t.enterNickname}
+            />
+          </label>
+          <label className="profile-field">
+            <span>{t.account}</span>
+            <Input value={user?.username || ''} disabled />
+            <small>{t.usernameLocked}</small>
+          </label>
+        </div>
       </Modal>
     </div>
   )
