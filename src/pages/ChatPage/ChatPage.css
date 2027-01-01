@@ -58,6 +58,11 @@ html:has(.chat-page) body {
   padding-bottom: 0;
 }
 
+.chat-loading {
+  color: var(--wf-text-3);
+  padding-top: 48px;
+}
+
 .composer-area {
   flex: none;
   padding: 10px 32px 18px;

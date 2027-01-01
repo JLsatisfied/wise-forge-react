@@ -171,11 +171,16 @@ export default function Sidebar({
         nickname,
         img_url: profileAvatar
       })
-      if (data.code !== 0 || !data.users) {
+      if (data.code !== 0) {
         message.error(data.msg || t.profileSaveFailed)
         return
       }
-      setUser(data.users)
+      const profile = await authApi.getUser()
+      if (profile.data.code !== 0 || !profile.data.users) {
+        message.error(profile.data.msg || t.profileSaveFailed)
+        return
+      }
+      setUser(profile.data.users)
       message.success(t.profileSaved)
       setProfileOpen(false)
     } catch (error) {

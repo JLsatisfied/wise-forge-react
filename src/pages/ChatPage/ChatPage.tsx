@@ -46,6 +46,7 @@ export default function ChatPage() {
   const {
     conversations,
     loading: conversationsLoading,
+    contentLoading,
     activeId,
     activeConversation,
     createConversation,
@@ -299,7 +300,14 @@ export default function ChatPage() {
   const handleSend = useCallback(
     (rawText?: string) => {
       const text = (rawText ?? input).trim()
-      if (!text) return
+      if (!text || contentLoading) return
+      if (
+        activeConversation &&
+        activeConversation.messages.length === 0 &&
+        conversations.some((item) => item.id === activeConversation.id)
+      ) {
+        return
+      }
 
       let conversation = activeConversation
       if (!conversation) conversation = createConversation()
@@ -311,7 +319,7 @@ export default function ChatPage() {
         includeUserMessage: true
       })
     },
-    [activeConversation, createConversation, input, startTurn]
+    [activeConversation, contentLoading, conversations, createConversation, input, startTurn]
   )
 
   const handleEditMessage = useCallback(
@@ -599,7 +607,9 @@ export default function ChatPage() {
 
         <div className="chat-scroll" ref={scrollRef} onScroll={handleScroll}>
           <div className={hasMessages ? 'chat-column is-thread' : 'chat-column'}>
-            {!threadReady ? null : hasMessages ? (
+            {contentLoading ? (
+              <div className="chat-loading" role="status">{t.loadingChat}</div>
+            ) : !threadReady ? null : hasMessages ? (
               <MessageList
                 ref={messageListRef}
                 conversationId={activeId}
@@ -643,6 +653,11 @@ export default function ChatPage() {
               if (activeId) stop(activeId)
             }}
             streaming={busy}
+            disabled={contentLoading || Boolean(
+              activeConversation &&
+              activeConversation.messages.length === 0 &&
+              conversations.some((item) => item.id === activeConversation.id)
+            )}
             thinking={thinking}
             onThinkingChange={handleThinkingChange}
             webSearch={webSearch}

@@ -110,7 +110,7 @@ export const authApi = {
     return http.get<UserResult>('/getUser')
   },
   updateUser(body: UpdateUserBody) {
-    return http.post<UserResult>('/updateUser', body)
+    return http.post<SimpleResult>('/updateUser', body)
   },
   logout(refreshToken?: string | null) {
     return http.post<SimpleResult>('/logout', refreshToken ? { refreshToken } : {})

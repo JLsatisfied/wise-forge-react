@@ -130,7 +130,7 @@ export function normalizeConversation(value: unknown): Conversation | null {
     title: typeof value.title === 'string' && value.title ? value.title : '新对话',
     createdAt: typeof value.createdAt === 'number' ? value.createdAt : Date.now(),
     updatedAt: typeof value.updatedAt === 'number' ? value.updatedAt : Date.now(),
-    pinnedAt: typeof value.pinnedAt === 'number' ? value.pinnedAt : undefined,
+    pinnedAt: typeof value.pinnedAt === 'number' && value.pinnedAt > 0 ? 1 : undefined,
     branches,
     messages: pathMessages(branches)
   }

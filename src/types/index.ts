@@ -62,7 +62,7 @@ export interface Conversation {
   title: string
   createdAt: number
   updatedAt: number
-  /** 置顶时间。有值表示固定在列表顶部 */
+  /** 1 表示置顶，0 或空表示不置顶 */
   pinnedAt?: number
   /** 当前看到的那一条路径。编辑产生的其他版本放在 branches 里 */
   messages: ChatMessage[]

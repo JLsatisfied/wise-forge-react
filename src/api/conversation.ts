@@ -9,6 +9,12 @@ interface ListResult {
   data?: unknown[]
 }
 
+interface DetailResult {
+  code: number
+  msg?: string
+  data?: unknown
+}
+
 interface WriteResult {
   code: number
   msg?: string
@@ -27,7 +33,7 @@ function bodyOf(conversation: Conversation): {
     title: conversation.title,
     createdAt: conversation.createdAt,
     updatedAt: conversation.updatedAt,
-    pinnedAt: conversation.pinnedAt ?? null,
+    pinnedAt: conversation.pinnedAt ? 1 : 0,
     branches: conversation.branches ?? { rootIds: [], activeLeafId: '', nodes: {} }
   }
 }
@@ -52,6 +58,12 @@ export const conversationApi = {
   async list(): Promise<unknown[] | null> {
     const { data } = await http.get<ListResult>('/conversations')
     if (data.code !== 0 || !Array.isArray(data.data)) return null
+    return data.data
+  },
+
+  async detail(id: string): Promise<unknown | null> {
+    const { data } = await http.get<DetailResult>('/conversations/detail', { params: { id } })
+    if (data.code !== 0 || !data.data) return null
     return data.data
   },
 
@@ -80,6 +92,15 @@ export const conversationApi = {
       return { ok: false, retry: data.code !== 1, msg: data.msg }
     } catch (error) {
       return { ok: false, retry: true, msg: getErrorMessage(error, strings().saveFailed) }
+    }
+  },
+
+  async pin(id: string, pinnedAt: 0 | 1): Promise<{ ok: boolean; msg?: string }> {
+    try {
+      const { data } = await http.post<WriteResult>('/conversations/pin', { id, pinnedAt })
+      return { ok: data.code === 0, msg: data.msg }
+    } catch (error) {
+      return { ok: false, msg: getErrorMessage(error, strings().pinFailed) }
     }
   },
 

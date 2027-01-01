@@ -16,9 +16,10 @@ import {
   clearLegacyConversationStorage,
   deleteStoredConversation,
   deleteStoredConversationNow,
+  getStoredConversation,
   listStoredConversations,
   putStoredConversation,
-  putStoredConversations
+  syncStoredConversations
 } from '@/utils/conversationDb'
 import { normalizeConversation } from '@/utils/storage'
 import { isDefaultTitle, strings } from '@/i18n/copy'
@@ -60,6 +61,20 @@ function compareConversations(a: Conversation, b: Conversation): number {
   return b.updatedAt - a.updatedAt
 }
 
+function hasBranches(conversation: Conversation): boolean {
+  return Boolean(conversation.branches && Object.keys(conversation.branches.nodes).length > 0)
+}
+
+function withMeta(conversation: Conversation, meta: Conversation): Conversation {
+  return {
+    ...conversation,
+    title: meta.title,
+    createdAt: meta.createdAt,
+    updatedAt: meta.updatedAt,
+    pinnedAt: meta.pinnedAt
+  }
+}
+
 export function makeConversationTitle(text: string): string {
   const clean = text.replace(/\s+/g, ' ').trim()
   if (!clean) return strings().newChat
@@ -72,14 +87,18 @@ export function useConversations(userId: number) {
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [contentLoading, setContentLoading] = useState(false)
 
   const latestRef = useRef(conversations)
   latestRef.current = conversations
+  const activeIdRef = useRef(activeId)
+  activeIdRef.current = activeId
   const dirtyRef = useRef(new Set<string>())
   const removedRef = useRef(new Set<string>())
   // 重命名、置顶、删除请求进行中时，普通保存先让路，避免用旧快照覆盖接口结果
   const metaRef = useRef(new Set<string>())
   const goneRef = useRef(new Set<string>())
+  const listedRef = useRef(new Set<string>())
   const tailRef = useRef(new Map<string, Promise<unknown>>())
 
   const enqueue = useCallback(<T,>(id: string, task: () => Promise<T>): Promise<T> => {
@@ -93,6 +112,53 @@ export function useConversations(userId: number) {
     removedRef.current.delete(id)
     dirtyRef.current.add(id)
   }, [])
+
+  const rememberConversation = useCallback((id: string, next: Conversation) => {
+    const updated = latestRef.current.map((item) => (item.id === id ? next : item))
+    latestRef.current = updated
+    setConversations(updated)
+    return next
+  }, [])
+
+  const loadContent = useCallback(async (id: string): Promise<Conversation | null> => {
+    const current = latestRef.current.find((item) => item.id === id)
+    if (!current) return null
+    if (hasBranches(current)) return current
+    if (id === activeIdRef.current) setContentLoading(true)
+    try {
+      try {
+        const stored = normalizeConversation(await getStoredConversation(userId, id))
+        if (stored && hasBranches(stored)) {
+          const latest = latestRef.current.find((item) => item.id === id) ?? current
+          return rememberConversation(id, withMeta(stored, latest))
+        }
+      } catch {
+        // 本地库读失败时再向接口取正文
+      }
+
+      const remote = normalizeConversation(await conversationApi.detail(id))
+      if (!remote || !hasBranches(remote)) {
+        toast.error(strings().conversationLoadFailed)
+        return null
+      }
+      const latest = latestRef.current.find((item) => item.id === id) ?? current
+      if (dirtyRef.current.has(id) || readPending(userId).includes(id)) {
+        return hasBranches(latest) ? latest : remote
+      }
+      const next = rememberConversation(id, withMeta(remote, latest))
+      try {
+        await putStoredConversation(userId, next)
+      } catch {
+        toast.error(strings().localWriteFailed)
+      }
+      return next
+    } catch {
+      toast.error(strings().conversationLoadFailed)
+      return null
+    } finally {
+      if (id === activeIdRef.current) setContentLoading(false)
+    }
+  }, [rememberConversation, toast, userId])
 
   const persistDelete = useCallback(async (id: string) => {
     const removed = userId ? await conversationApi.remove(id) : true
@@ -133,7 +199,12 @@ export function useConversations(userId: number) {
         }
         const conv = latestRef.current.find((item) => item.id === id)
         if (!conv) return
-        const result = await conversationApi.commit(conv)
+        const ready = hasBranches(conv) ? conv : await loadContent(id)
+        if (!ready || !hasBranches(ready)) {
+          dirtyRef.current.add(id)
+          return
+        }
+        const result = await conversationApi.commit(ready)
         if (goneRef.current.has(id)) return
         if (!result.ok) {
           if (result.retry) dirtyRef.current.add(id)
@@ -151,9 +222,9 @@ export function useConversations(userId: number) {
         }
       })
     }
-  }, [enqueue, userId, persistDelete])
+  }, [enqueue, userId, persistDelete, loadContent])
 
-  // 先读 IndexedDB。这个用户还没有本地记录时，再向接口要，并写回 IndexedDB
+  // 标题先读 IndexedDB。本地没有记录时再向列表接口查询
   useEffect(() => {
     if (!userId) {
       setLoading(false)
@@ -169,11 +240,24 @@ export function useConversations(userId: number) {
       pending.forEach((item) => {
         if (!merged.some((row) => row.id === item.id)) merged.push(item)
       })
+      latestRef.current = merged
       setConversations(merged)
       setActiveId((current) => {
         if (current && merged.some((item) => item.id === current)) return current
         return [...merged].sort(compareConversations)[0]?.id ?? null
       })
+    }
+
+    const openCurrent = (rows: Conversation[]) => {
+      const currentId =
+        activeIdRef.current && rows.some((item) => item.id === activeIdRef.current)
+          ? activeIdRef.current
+          : [...rows].sort(compareConversations)[0]?.id ?? null
+      if (!currentId) return
+      activeIdRef.current = currentId
+      const current = rows.find((item) => item.id === currentId)
+      if (current && !hasBranches(current)) setContentLoading(true)
+      void loadContent(currentId)
     }
 
     const load = async () => {
@@ -187,40 +271,33 @@ export function useConversations(userId: number) {
         local = []
       }
       if (cancelled) return
-      const pending = readPending(userId)
-      if (local.length > 0 && pending.length === 0) {
+      if (local.length > 0) {
+        listedRef.current = new Set(local.map((item) => item.id))
         applyList(local)
         clearLegacyConversationStorage(userId)
+        openCurrent(local)
         return
       }
+
       const remoteRows = await conversationApi.list()
-      if (cancelled || !remoteRows) {
-        if (local.length > 0) applyList(local)
-        return
-      }
+      if (cancelled || !remoteRows) return
       const remote = remoteRows
         .map(normalizeConversation)
         .filter((item): item is Conversation => item !== null)
-      const remoteById = new Map(remote.map((item) => [item.id, item]))
-      const merged =
-        pending.length === 0
-          ? remote
-          : local.map((item) => remoteById.get(item.id) ?? item)
-      if (pending.length > 0) {
-        pending.forEach((id) => {
-          const remoteItem = remoteById.get(id)
-          if (remoteItem && !merged.some((item) => item.id === id)) merged.push(remoteItem)
-        })
-      }
+      listedRef.current = new Set(remote.map((item) => item.id))
       try {
-        await putStoredConversations(userId, pending.length === 0 ? remote : merged.filter((item) => remoteById.has(item.id)))
-        writePending(userId, [])
+        await syncStoredConversations(
+          userId,
+          remote,
+          remote.map((item) => item.id)
+        )
       } catch {
         // 接口结果先用来显示，本地写入失败时下次仍会再读接口
       }
       if (cancelled) return
-      applyList(merged)
+      applyList(remote)
       clearLegacyConversationStorage(userId)
+      openCurrent(remote)
     }
     load()
       .catch(() => undefined)
@@ -230,7 +307,7 @@ export function useConversations(userId: number) {
     return () => {
       cancelled = true
     }
-  }, [userId])
+  }, [userId, loadContent])
 
   // 对话有变动后先请求接口，成功再写入 IndexedDB
   useEffect(() => {
@@ -264,13 +341,12 @@ export function useConversations(userId: number) {
     }
   }, [userId, flush])
 
-  // 当前会话被删除后自动切到最近的一条
+  // 打开已保存的对话时，正文还没到就按会话 id 再取一次
   useEffect(() => {
-    if (activeId && !conversations.some((conv) => conv.id === activeId)) {
-      const next = [...conversations].sort(compareConversations)[0]
-      setActiveId(next?.id ?? null)
-    }
-  }, [activeId, conversations])
+    if (loading || !activeId || !listedRef.current.has(activeId)) return
+    const current = latestRef.current.find((item) => item.id === activeId)
+    if (current && !hasBranches(current)) void loadContent(activeId)
+  }, [activeId, conversations, loading, loadContent])
 
   const activeConversation = useMemo(
     () => conversations.find((conv) => conv.id === activeId) ?? null,
@@ -278,7 +354,9 @@ export function useConversations(userId: number) {
   )
 
   const orderedConversations = useMemo(
-    () => conversations.filter((conv) => conv.messages.length > 0).sort(compareConversations),
+    () => conversations
+      .filter((conv) => conv.messages.length > 0 || listedRef.current.has(conv.id))
+      .sort(compareConversations),
     [conversations]
   )
 
@@ -293,14 +371,30 @@ export function useConversations(userId: number) {
       branches: { rootIds: [], activeLeafId: '', nodes: {} }
     }
     // 空白对话只留在当前页。没有内容时不进左侧列表，也不写入 IndexedDB 和接口
-    setConversations((prev) => [conversation, ...prev.filter((conv) => conv.messages.length > 0)])
+    setConversations((prev) => [
+      conversation,
+      ...prev.filter((conv) => conv.messages.length > 0 || listedRef.current.has(conv.id))
+    ])
+    activeIdRef.current = conversation.id
     setActiveId(conversation.id)
+    setContentLoading(false)
     return conversation
   }, [t])
 
+  // 当前会话被删除后不改选其他对话，进入空白新对话
+  useEffect(() => {
+    if (activeId && !conversations.some((conv) => conv.id === activeId)) {
+      createConversation()
+    }
+  }, [activeId, conversations, createConversation])
+
   const selectConversation = useCallback((id: string) => {
+    activeIdRef.current = id
     setActiveId(id)
-  }, [])
+    const current = latestRef.current.find((item) => item.id === id)
+    if (current && !hasBranches(current) && listedRef.current.has(id)) setContentLoading(true)
+    void loadContent(id)
+  }, [loadContent])
 
   const applyCommitted = useCallback(
     async (id: string, next: Conversation) => {
@@ -352,15 +446,17 @@ export function useConversations(userId: number) {
       enqueue(id, async () => {
         const current = latestRef.current.find((item) => item.id === id)
         if (!current) return false
-        const next = { ...current, pinnedAt: current.pinnedAt ? undefined : Date.now() }
+        const pinnedAt = current.pinnedAt ? 0 : 1
+        const next = { ...current, pinnedAt: pinnedAt ? 1 : undefined }
         metaRef.current.add(id)
         try {
-          const result = await conversationApi.commit(next)
+          const result = await conversationApi.pin(id, pinnedAt)
           if (!result.ok) {
-            toast.error(result.msg || (next.pinnedAt ? strings().pinFailed : strings().unpinFailed))
+            toast.error(result.msg || (pinnedAt ? strings().pinFailed : strings().unpinFailed))
             return false
           }
           await applyCommitted(id, next)
+          toast.success(pinnedAt ? strings().pinSuccess : strings().unpinSuccess)
           return true
         } finally {
           metaRef.current.delete(id)
@@ -374,9 +470,11 @@ export function useConversations(userId: number) {
       enqueue(id, async () => {
         const current = latestRef.current.find((item) => item.id === id)
         if (!current) return false
+        const ready = hasBranches(current) ? current : await loadContent(id)
+        if (!ready) return false
         const nextTitle = title.replace(/\s+/g, ' ').trim() || strings().newChat
-        if (current.title === nextTitle) return true
-        const next = { ...current, title: nextTitle }
+        if (ready.title === nextTitle) return true
+        const next = { ...ready, title: nextTitle }
         metaRef.current.add(id)
         try {
           const result = await conversationApi.commit(next)
@@ -390,7 +488,7 @@ export function useConversations(userId: number) {
           metaRef.current.delete(id)
         }
       }),
-    [applyCommitted, enqueue, toast]
+    [applyCommitted, enqueue, loadContent, toast]
   )
 
   /** 重新生成时丢掉当前这条回答及其后文，其他编辑版本保留 */
@@ -504,6 +602,7 @@ export function useConversations(userId: number) {
   return {
     conversations: orderedConversations,
     loading,
+    contentLoading,
     activeId,
     activeConversation,
     createConversation,
